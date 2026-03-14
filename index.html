@@ -1,0 +1,3463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PayFlow AI — Payment Fee Optimizer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #090c12;
+    --bg2: #0e1320;
+    --bg3: #141923;
+    --bg4: #1c2333;
+    --border: #232d40;
+    --border2: #2e3d58;
+    --text: #e2eaf6;
+    --text2: #8a9bba;
+    --text3: #5a6a86;
+    --accent: #3b82f6;
+    --accent2: #60a5fa;
+    --green: #10b981;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --purple: #8b5cf6;
+    --cyan: #06b6d4;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --display: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Header */
+  .header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    background: rgba(9,12,18,0.92);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    height: 56px;
+    gap: 32px;
+  }
+
+  .logo {
+    font-family: var(--display);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .logo-dot { color: var(--accent); }
+
+  .nav {
+    display: flex;
+    gap: 2px;
+    flex: 1;
+    overflow-x: auto;
+  }
+  .nav::-webkit-scrollbar { display: none; }
+
+  .nav-item {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text3);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    border: none;
+    background: none;
+    font-family: var(--sans);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .nav-item:hover { color: var(--text2); background: var(--bg3); }
+  .nav-item.active { color: var(--accent2); background: rgba(59,130,246,0.12); }
+
+  .status-pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgba(16,185,129,0.1);
+    color: var(--green);
+    border: 1px solid rgba(16,185,129,0.2);
+    white-space: nowrap;
+  }
+
+  /* Layout */
+  .app {
+    padding-top: 56px;
+    min-height: 100vh;
+    position: relative;
+    z-index: 1;
+  }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Section header */
+  .section-header {
+    padding: 32px 32px 0;
+    margin-bottom: 24px;
+  }
+  .section-title {
+    font-family: var(--display);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin-bottom: 4px;
+  }
+  .section-sub { color: var(--text2); font-size: 14px; }
+
+  /* KPI Cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+    padding: 0 32px 24px;
+  }
+
+  .kpi-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .kpi-card.blue::before { background: var(--accent); }
+  .kpi-card.green::before { background: var(--green); }
+  .kpi-card.red::before { background: var(--red); }
+  .kpi-card.yellow::before { background: var(--yellow); }
+  .kpi-card.purple::before { background: var(--purple); }
+  .kpi-card.cyan::before { background: var(--cyan); }
+
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.5px;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 4px;
+  }
+
+  /* Content panels */
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 0 32px 24px;
+  }
+  .panels.three { grid-template-columns: 1fr 1fr 1fr; }
+  .panels.full { grid-template-columns: 1fr; }
+
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-title span { color: var(--text2); font-family: var(--mono); font-size: 11px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+    font-family: var(--sans);
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-secondary {
+    background: var(--bg4);
+    color: var(--text2);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--border2); color: var(--text); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text3);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--text2); border-color: var(--border2); }
+  .btn-green { background: var(--green); color: white; }
+  .btn-green:hover { background: #059669; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* Tables */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .data-table th {
+    text-align: left;
+    padding: 8px 12px;
+    color: var(--text3);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(35,45,64,0.5);
+    color: var(--text2);
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(255,255,255,0.02); color: var(--text); }
+  .data-table .mono { font-family: var(--mono); font-size: 12px; }
+  .data-table input[type="number"], .data-table input[type="text"] {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 4px 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    width: 90px;
+  }
+  .data-table input:focus { outline: none; border-color: var(--accent); }
+
+  /* Upload area */
+  .upload-zone {
+    border: 2px dashed var(--border2);
+    border-radius: 12px;
+    padding: 48px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: rgba(14,19,32,0.5);
+    margin: 0 32px 24px;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(59,130,246,0.05);
+  }
+  .upload-icon { font-size: 40px; margin-bottom: 12px; }
+  .upload-title { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+  .upload-sub { color: var(--text3); font-size: 13px; }
+
+  /* Progress */
+  .progress-bar {
+    height: 4px;
+    background: var(--bg4);
+    border-radius: 2px;
+    overflow: hidden;
+    margin: 8px 0;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--cyan));
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+
+  /* Status badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .badge-green { background: rgba(16,185,129,0.12); color: var(--green); }
+  .badge-red { background: rgba(239,68,68,0.12); color: var(--red); }
+  .badge-yellow { background: rgba(245,158,11,0.12); color: var(--yellow); }
+  .badge-blue { background: rgba(59,130,246,0.12); color: var(--accent2); }
+
+  /* Inputs */
+  .field-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .field label {
+    display: block;
+    font-size: 11px;
+    color: var(--text3);
+    margin-bottom: 6px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .field input, .field select {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: var(--sans);
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+
+  /* Bars */
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+  .bar-label { width: 100px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { flex: 1; height: 6px; background: var(--bg4); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+  .bar-value { width: 70px; text-align: right; font-family: var(--mono); font-size: 11px; color: var(--text3); }
+
+  /* Chat */
+  .chat-container {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 160px);
+    padding: 0 32px 24px;
+  }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px 10px 0 0;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  
+  .msg { display: flex; gap: 12px; }
+  .msg-avatar {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .msg-avatar.ai { background: rgba(59,130,246,0.2); color: var(--accent2); }
+  .msg-avatar.user { background: rgba(139,92,246,0.2); color: var(--purple); }
+  .msg-body { flex: 1; }
+  .msg-name { font-size: 11px; font-weight: 600; color: var(--text3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .msg-text { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .msg-text strong { color: var(--text); }
+  .msg-text .data-chip {
+    display: inline-flex;
+    align-items: center;
+    background: var(--bg4);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent2);
+    margin: 0 2px;
+  }
+
+  .chat-input-area {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    padding: 12px 16px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .chat-input {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: var(--sans);
+  }
+  .chat-input:focus { outline: none; border-color: var(--accent); }
+  .chat-input::placeholder { color: var(--text3); }
+
+  .quick-prompts {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 10px 32px 0;
+  }
+  .qp {
+    font-size: 11px;
+    padding: 4px 10px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    color: var(--text3);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .qp:hover { border-color: var(--accent); color: var(--accent2); }
+
+  /* Scenario builder */
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 0 32px 24px;
+  }
+  .scenario-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .scenario-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .scenario-desc { font-size: 12px; color: var(--text3); margin-bottom: 16px; }
+
+  .compare-panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin: 0 32px 24px;
+  }
+  .compare-row {
+    display: grid;
+    grid-template-columns: 160px 1fr 1fr 100px;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(35,45,64,0.5);
+    align-items: center;
+    font-size: 13px;
+  }
+  .compare-row:last-child { border-bottom: none; }
+  .compare-label { color: var(--text3); font-size: 12px; }
+  .compare-val { font-family: var(--mono); font-size: 13px; }
+  .compare-delta.pos { color: var(--green); }
+  .compare-delta.neg { color: var(--red); }
+
+  /* Agent workflows */
+  .workflow-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+    padding: 0 32px 24px;
+  }
+  .workflow-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .workflow-card:hover { border-color: var(--accent); background: rgba(59,130,246,0.04); }
+  .wf-icon { font-size: 24px; margin-bottom: 10px; }
+  .wf-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .wf-desc { font-size: 12px; color: var(--text3); line-height: 1.5; }
+  .wf-badge {
+    display: inline-flex;
+    margin-top: 12px;
+    font-size: 10px;
+    padding: 2px 8px;
+    background: rgba(59,130,246,0.1);
+    color: var(--accent2);
+    border-radius: 99px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  /* Mapping UI */
+  .mapping-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 0 32px 24px;
+  }
+  .mapping-row {
+    display: flex;
+    align-items: center;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .mapping-field { font-size: 12px; font-weight: 500; color: var(--text2); width: 130px; flex-shrink: 0; }
+  .mapping-arrow { color: var(--text3); font-size: 12px; }
+  .mapping-select {
+    flex: 1;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 8px;
+    color: var(--text);
+    font-size: 12px;
+    font-family: var(--sans);
+  }
+  .mapping-select:focus { outline: none; border-color: var(--accent); }
+
+  /* Insight rows */
+  .insight-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .insight-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .insight-text { color: var(--text2); line-height: 1.5; }
+  .insight-text strong { color: var(--text); }
+
+  /* Loading/spinner */
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .thinking-dots span {
+    display: inline-block;
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    margin: 0 2px;
+    animation: blink 1.2s infinite;
+  }
+  .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%,80%,100% { opacity: 0.2; } 40% { opacity: 1; } }
+
+  /* Chart canvas wrappers */
+  .chart-wrap {
+    position: relative;
+    height: 220px;
+    width: 100%;
+  }
+
+  /* Notification toast */
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 13px;
+    color: var(--text);
+    z-index: 999;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s;
+    max-width: 300px;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Empty states */
+  .empty-state {
+    text-align: center;
+    padding: 48px;
+    color: var(--text3);
+  }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.4; }
+  .empty-text { font-size: 14px; }
+
+  /* Scrollbar global */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  .data-table .sortable-th {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .data-table .sortable-th:hover { color: var(--text2); }
+  .data-table .sortable-th span { font-size: 10px; color: var(--accent2); margin-left: 3px; }
+
+  .divider { height: 1px; background: var(--border); margin: 0 32px 24px; }
+
+  .row-actions { display: flex; gap: 6px; }
+  .del-btn {
+    background: none; border: none; color: var(--text3);
+    cursor: pointer; font-size: 14px; padding: 2px 6px;
+    border-radius: 4px;
+    transition: color 0.15s;
+  }
+  .del-btn:hover { color: var(--red); }
+
+  .tabs-inline {
+    display: flex;
+    gap: 2px;
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 3px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+  .tab-inline-item {
+    flex: 1;
+    text-align: center;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text3);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-inline-item.active {
+    background: var(--bg4);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .result-output {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.7;
+    margin-top: 16px;
+    min-height: 80px;
+  }
+  .result-output strong { color: var(--text); }
+  .result-output .highlight { color: var(--accent2); font-family: var(--mono); }
+  .result-output .warn { color: var(--yellow); }
+  .result-output .good { color: var(--green); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">PayFlow<span class="logo-dot">.</span>AI</div>
+  <nav class="nav">
+    <button class="nav-item active" onclick="switchTab('overview')">⬡ Overview</button>
+    <button class="nav-item" onclick="switchTab('import')">⬆ Import Data</button>
+    <button class="nav-item" onclick="switchTab('fees')">⚙ Configure Fees</button>
+    <button class="nav-item" onclick="switchTab('analysis')">◈ Analysis</button>
+    <button class="nav-item" onclick="switchTab('simulator')">⟳ Simulator</button>
+    <button class="nav-item" onclick="switchTab('copilot')">✦ AI Copilot</button>
+    <button class="nav-item" onclick="switchTab('agents')">⬡ Agents</button>
+  </nav>
+  <div class="status-pill" id="statusPill">No data loaded</div>
+</div>
+
+<div class="app">
+
+<!-- ═══════════════════════════════════════
+     TAB 1: OVERVIEW
+═══════════════════════════════════════ -->
+<div class="tab-content active" id="tab-overview">
+  <div class="section-header">
+    <div class="section-title">Payment Economics Overview</div>
+    <div class="section-sub">Your full payment cost structure at a glance</div>
+  </div>
+
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card blue">
+      <div class="kpi-label">Total Volume</div>
+      <div class="kpi-value" id="kpi-volume">—</div>
+      <div class="kpi-sub" id="kpi-volume-sub">Upload data to begin</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Total Fees</div>
+      <div class="kpi-value" id="kpi-fees">—</div>
+      <div class="kpi-sub" id="kpi-fees-sub">Interchange + network + gateway</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Effective Fee %</div>
+      <div class="kpi-value" id="kpi-eff">—</div>
+      <div class="kpi-sub">Of total transaction volume</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Refund Losses</div>
+      <div class="kpi-value" id="kpi-refunds">—</div>
+      <div class="kpi-sub" id="kpi-refunds-sub">Processing fees not recovered</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Chargeback Losses</div>
+      <div class="kpi-value" id="kpi-chargebacks">—</div>
+      <div class="kpi-sub" id="kpi-chargebacks-sub">Full transaction + fees lost</div>
+    </div>
+    <div class="kpi-card cyan">
+      <div class="kpi-label">Total Cost</div>
+      <div class="kpi-value" id="kpi-total-cost">—</div>
+      <div class="kpi-sub">Fees + refunds + chargebacks</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Auth Success Rate</div>
+      <div class="kpi-value" id="kpi-auth-rate">—</div>
+      <div class="kpi-sub" id="kpi-auth-sub">Approved / total attempts</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Top Fee Driver</div>
+      <div class="kpi-value" style="font-size:14px" id="kpi-top-driver">—</div>
+      <div class="kpi-sub">Highest cost segment</div>
+    </div>
+    <div class="kpi-card cyan">
+      <div class="kpi-label">Avg Order Value</div>
+      <div class="kpi-value" id="kpi-aov">—</div>
+      <div class="kpi-sub" id="kpi-aov-sub">Per successful transaction</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Decline Rate</div>
+      <div class="kpi-value" id="kpi-decline-rate">—</div>
+      <div class="kpi-sub" id="kpi-decline-sub">Of all payment attempts</div>
+    </div>
+    <div class="kpi-card green" style="display:none">
+      <div class="kpi-value" id="kpi-txns">—</div>
+      <div class="kpi-sub" id="kpi-txns-sub"></div>
+    </div>
+  </div>
+
+  <div class="panels three">
+    <div class="panel">
+      <div class="panel-title">Decline Reason Breakdown</div>
+      <div id="overview-decline-reasons">
+        <div class="empty-state"><div class="empty-icon">⛔</div><div class="empty-text">No data yet</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Gateway Auth Rate Comparison</div>
+      <div id="overview-gw-auth">
+        <div class="empty-state"><div class="empty-icon">⚙</div><div class="empty-text">No data yet</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Payment Method Mix</div>
+      <div id="overview-pay-mix">
+        <div class="empty-state"><div class="empty-icon">💳</div><div class="empty-text">No data yet</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-title">Fee Breakdown by Type</div>
+      <div id="overview-fee-breakdown">
+        <div class="empty-state"><div class="empty-icon">◈</div><div class="empty-text">Upload data to see breakdown</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Top Insights</div>
+      <div id="overview-insights">
+        <div class="empty-state"><div class="empty-icon">✦</div><div class="empty-text">No data yet</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panels three">
+    <div class="panel">
+      <div class="panel-title">By Gateway <span id="gw-count">—</span></div>
+      <div id="overview-by-gw">
+        <div class="empty-state"><div class="empty-icon">⚙</div><div class="empty-text">—</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">By Card Type <span id="ct-count">—</span></div>
+      <div id="overview-by-card">
+        <div class="empty-state"><div class="empty-icon">⬡</div><div class="empty-text">—</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">By Country <span id="co-count">—</span></div>
+      <div id="overview-by-country">
+        <div class="empty-state"><div class="empty-icon">⬡</div><div class="empty-text">—</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     TAB 2: IMPORT DATA
+═══════════════════════════════════════ -->
+<div class="tab-content" id="tab-import">
+  <div class="section-header">
+    <div class="section-title">Import Transaction Data</div>
+    <div class="section-sub">Upload CSV or XLSX files — auto-mapping supported</div>
+  </div>
+
+  <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFile(event)">
+    <div class="upload-icon">⬆</div>
+    <div class="upload-title">Drop file here or click to upload</div>
+    <div class="upload-sub">CSV or XLSX · Auto-column detection · Up to 100k rows</div>
+    <div style="margin-top:16px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">Choose File</button>
+      <button class="btn btn-green" onclick="event.stopPropagation(); loadSampleDataset()">⚡ Load Sample Dataset (15k rows)</button>
+      <button class="btn btn-ghost" onclick="event.stopPropagation(); downloadSample('xlsx')">⬇ Sample XLSX</button>
+      <button class="btn btn-ghost" onclick="event.stopPropagation(); downloadSample('csv')">⬇ Sample CSV</button>
+    </div>
+  </div>
+
+  <div id="parseStatus" style="display:none; margin: 0 32px 20px;">
+    <div style="background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:20px;">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+        <div class="spinner" id="parseSpinner"></div>
+        <span id="parseStatusText" style="font-size:13px; color:var(--text2)">Parsing file...</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="parseProg" style="width:0%"></div></div>
+      <div style="font-size:11px; color:var(--text3); margin-top:6px;" id="parseDetail">Initializing...</div>
+    </div>
+  </div>
+
+  <div id="fileInfo" style="display:none; margin: 0 32px 16px;">
+    <div style="background:rgba(16,185,129,0.05); border:1px solid rgba(16,185,129,0.2); border-radius:10px; padding:16px 20px; display:flex; align-items:center; justify-content:space-between;">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span style="font-size:24px;">✓</span>
+        <div>
+          <div style="font-weight:600; font-size:14px;" id="fileInfoName">—</div>
+          <div style="font-size:12px; color:var(--text3);" id="fileInfoMeta">—</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span class="badge badge-green" id="fileInfoRows">0 rows</span>
+        <button class="btn btn-primary" onclick="processAndAnalyze()">Process & Analyze →</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mappingSection" style="display:none;">
+    <div style="padding: 0 32px; margin-bottom:12px;">
+      <div style="font-size:13px; font-weight:600; color:var(--text2); margin-bottom:4px;">Column Mapping</div>
+      <div style="font-size:12px; color:var(--text3);">Map your file columns to PayFlow fields. Auto-detected where possible.</div>
+    </div>
+    <div class="mapping-grid" id="mappingGrid"></div>
+  </div>
+
+  <div id="previewSection" style="display:none; margin: 0 32px 24px;">
+    <div class="panel">
+      <div class="panel-title">Data Preview <span id="previewCount">—</span></div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="previewTable"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     TAB 3: CONFIGURE FEES
+═══════════════════════════════════════ -->
+<div class="tab-content" id="tab-fees">
+  <div class="section-header">
+    <div class="section-title">Configure Fee Assumptions</div>
+    <div class="section-sub">Edit interchange, network, and gateway rates — no JSON required</div>
+  </div>
+
+  <div style="padding: 0 32px 16px; display:flex; gap:10px;">
+    <button class="btn btn-primary" onclick="saveAndRecalculate()">⟳ Save & Recalculate</button>
+    <button class="btn btn-secondary" onclick="resetFees()">↺ Reset to Defaults</button>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-title">Card Type Interchange Rates</div>
+      <table class="data-table" id="interchangeTable">
+        <thead><tr><th>Card Type</th><th>Interchange %</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="interchangeBody"></tbody>
+      </table>
+      <button class="btn btn-ghost btn-sm" style="margin-top:12px" onclick="addInterchangeRow()">+ Add Row</button>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Network Fee Schedule</div>
+      <table class="data-table" id="networkTable">
+        <thead><tr><th>Network</th><th>Rate %</th><th>Fixed Fee</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="networkBody"></tbody>
+      </table>
+      <button class="btn btn-ghost btn-sm" style="margin-top:12px" onclick="addNetworkRow()">+ Add Row</button>
+    </div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-title">Gateway / Processor Fees</div>
+      <table class="data-table" id="gatewayTable">
+        <thead><tr><th>Gateway</th><th>Rate %</th><th>Fixed Fee</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="gatewayBody"></tbody>
+      </table>
+      <button class="btn btn-ghost btn-sm" style="margin-top:12px" onclick="addGatewayRow()">+ Add Row</button>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Global Assumptions</div>
+      <div class="field-group">
+        <div class="field">
+          <label>Default Fixed Fee ($)</label>
+          <input type="number" id="defaultFixed" value="0.10" step="0.01">
+        </div>
+        <div class="field">
+          <label>Cross-Border Fee %</label>
+          <input type="number" id="crossBorderFee" value="0.60" step="0.01">
+        </div>
+        <div class="field">
+          <label>FX Fee %</label>
+          <input type="number" id="fxFee" value="1.00" step="0.01">
+        </div>
+        <div class="field">
+          <label>Refund Processing Fee ($)</label>
+          <input type="number" id="refundFee" value="0.50" step="0.01">
+        </div>
+        <div class="field">
+          <label>Chargeback Fee ($)</label>
+          <input type="number" id="chargebackFee" value="25.00" step="0.01">
+        </div>
+        <div class="field">
+          <label>Investigation Cost ($)</label>
+          <input type="number" id="investigationCost" value="15.00" step="0.01">
+        </div>
+        <div class="field">
+          <label>Merchant Currency</label>
+          <select id="merchantCurrency">
+            <option value="USD">USD — US Dollar</option>
+            <option value="GBP">GBP — British Pound</option>
+            <option value="EUR">EUR — Euro</option>
+            <option value="AED">AED — UAE Dirham</option>
+            <option value="INR">INR — Indian Rupee</option>
+            <option value="SGD">SGD — Singapore Dollar</option>
+            <option value="AUD">AUD — Australian Dollar</option>
+            <option value="CAD">CAD — Canadian Dollar</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Merchant Country</label>
+          <select id="merchantCountry">
+            <option value="US">United States</option>
+            <option value="GB">United Kingdom</option>
+            <option value="DE">Germany</option>
+            <option value="AE">UAE</option>
+            <option value="IN">India</option>
+            <option value="SG">Singapore</option>
+            <option value="AU">Australia</option>
+            <option value="CA">Canada</option>
+            <option value="FR">France</option>
+            <option value="NL">Netherlands</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     TAB 4: ANALYSIS
+═══════════════════════════════════════ -->
+<div class="tab-content" id="tab-analysis">
+  <div class="section-header">
+    <div class="section-title">Cost Analysis</div>
+    <div class="section-sub">Deep breakdown of payment economics by segment</div>
+  </div>
+
+  <div id="analysisEmpty" class="empty-state" style="padding:80px">
+    <div class="empty-icon">◈</div>
+    <div class="empty-text" style="font-size:16px; margin-bottom:12px">No data loaded yet</div>
+    <div style="font-size:13px; color:var(--text3); margin-bottom:20px">Upload transaction data to see detailed cost analysis</div>
+    <button class="btn btn-primary" onclick="switchTab('import')">Go to Import →</button>
+  </div>
+
+  <div id="analysisContent" style="display:none;">
+    <div class="panels three">
+      <div class="panel">
+        <div class="panel-title">By Card Type</div>
+        <div class="chart-wrap"><canvas id="cardChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">By Gateway</div>
+        <div class="chart-wrap"><canvas id="gwChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">By Network</div>
+        <div class="chart-wrap"><canvas id="netChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-title">Top Costly Card Types</div>
+        <table class="data-table" id="cardTable">
+          <thead><tr>
+            <th onclick="sortTable('card','key')" class="sortable-th">Card Type <span id="sort-card-key"></span></th>
+            <th onclick="sortTable('card','volume')" class="sortable-th">Volume <span id="sort-card-volume"></span></th>
+            <th onclick="sortTable('card','fees')" class="sortable-th">Total Fees <span id="sort-card-fees"></span></th>
+            <th onclick="sortTable('card','effPct')" class="sortable-th">Eff. % <span id="sort-card-effPct"></span></th>
+            <th onclick="sortTable('card','count')" class="sortable-th">Txns <span id="sort-card-count"></span></th>
+          </tr></thead>
+          <tbody id="cardTableBody"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Top Costly Gateways</div>
+        <table class="data-table" id="gwTable">
+          <thead><tr>
+            <th onclick="sortTable('gw','key')" class="sortable-th">Gateway <span id="sort-gw-key"></span></th>
+            <th onclick="sortTable('gw','volume')" class="sortable-th">Volume <span id="sort-gw-volume"></span></th>
+            <th onclick="sortTable('gw','fees')" class="sortable-th">Total Fees <span id="sort-gw-fees"></span></th>
+            <th onclick="sortTable('gw','effPct')" class="sortable-th">Eff. % <span id="sort-gw-effPct"></span></th>
+            <th onclick="sortTable('gw','count')" class="sortable-th">Txns <span id="sort-gw-count"></span></th>
+          </tr></thead>
+          <tbody id="gwTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-title">Top Countries by Cost</div>
+        <table class="data-table" id="countryTable">
+          <thead><tr>
+            <th onclick="sortTable('country','key')" class="sortable-th">Country <span id="sort-country-key"></span></th>
+            <th onclick="sortTable('country','volume')" class="sortable-th">Volume <span id="sort-country-volume"></span></th>
+            <th onclick="sortTable('country','fees')" class="sortable-th">Fees <span id="sort-country-fees"></span></th>
+            <th onclick="sortTable('country','effPct')" class="sortable-th">Eff. % <span id="sort-country-effPct"></span></th>
+            <th onclick="sortTable('country','xb')" class="sortable-th">Cross-Border Txns <span id="sort-country-xb"></span></th>
+          </tr></thead>
+          <tbody id="countryTableBody"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Top Segments by Category</div>
+        <table class="data-table">
+          <thead><tr><th>Category</th><th>Volume</th><th>Fees</th><th>Eff. %</th><th>Txns</th></tr></thead>
+          <tbody id="catTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panels full">
+      <div class="panel">
+        <div class="panel-title">Gateway Comparison — Auth Rate · Fees · Risk · Performance</div>
+        <div style="overflow-x:auto;">
+          <table class="data-table" id="gwCompareTable">
+            <thead><tr>
+              <th>Gateway</th><th>Txns</th><th>Volume</th>
+              <th class="sortable-th">Eff. Fee %</th>
+              <th>Auth Rate</th><th>Refund Rate</th><th>CB Rate</th><th>Avg Latency</th><th>Settle Days</th>
+            </tr></thead>
+            <tbody id="gwCompareBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-title">Top Decline Reasons</div>
+        <div id="analysis-decline-reasons">
+          <div class="empty-state"><div class="empty-icon">⛔</div><div class="empty-text">—</div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Refund & Chargeback Analysis</div>
+        <table class="data-table" id="rcTable">
+          <thead><tr><th>Metric</th><th>Count</th><th>Volume</th><th>Loss</th><th>Rate</th></tr></thead>
+          <tbody id="rcTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     TAB 5: SIMULATOR
+═══════════════════════════════════════ -->
+<div class="tab-content" id="tab-simulator">
+  <div class="section-header">
+    <div class="section-title">Scenario Simulator</div>
+    <div class="section-sub">Model payment mix changes and see projected savings</div>
+  </div>
+
+  <div class="scenario-grid">
+    <div class="scenario-card">
+      <div class="wf-icon">💳</div>
+      <div class="scenario-title">Shift Card Mix</div>
+      <div class="scenario-desc">Reduce credit card share, shift to debit or ACH</div>
+      <div class="field-group" style="margin-top:12px;">
+        <div class="field">
+          <label>Shift % from Credit to Debit</label>
+          <input type="number" id="sim-credit-debit" value="10" min="0" max="100">
+        </div>
+        <div class="field">
+          <label>Shift % to ACH / Bank</label>
+          <input type="number" id="sim-to-ach" value="5" min="0" max="100">
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="runSimulation('cardmix')">Run Scenario →</button>
+    </div>
+
+    <div class="scenario-card">
+      <div class="wf-icon">🔀</div>
+      <div class="scenario-title">Reroute Gateway</div>
+      <div class="scenario-desc">Route traffic from one gateway to another</div>
+      <div class="field-group" style="margin-top:12px;">
+        <div class="field">
+          <label>From Gateway</label>
+          <select id="sim-gw-from" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:8px;color:var(--text);font-family:var(--sans);font-size:13px;">
+            <option>Stripe</option><option>Adyen</option><option>Checkout</option><option>Braintree</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>To Gateway</label>
+          <select id="sim-gw-to" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:8px;color:var(--text);font-family:var(--sans);font-size:13px;">
+            <option>Adyen</option><option>Stripe</option><option>Checkout</option><option>Braintree</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>% of Traffic to Move</label>
+          <input type="number" id="sim-gw-pct" value="50" min="0" max="100">
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="runSimulation('gateway')">Run Scenario →</button>
+    </div>
+
+    <div class="scenario-card">
+      <div class="wf-icon">↩</div>
+      <div class="scenario-title">Reduce Refunds</div>
+      <div class="scenario-desc">Model impact of reducing your refund rate</div>
+      <div class="field-group" style="margin-top:12px;">
+        <div class="field">
+          <label>Reduce Refund Rate By %</label>
+          <input type="number" id="sim-refund-reduce" value="20" min="0" max="100">
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="runSimulation('refund')">Run Scenario →</button>
+    </div>
+
+    <div class="scenario-card">
+      <div class="wf-icon">🛡</div>
+      <div class="scenario-title">Reduce Chargebacks</div>
+      <div class="scenario-desc">Model impact of reducing your chargeback rate</div>
+      <div class="field-group" style="margin-top:12px;">
+        <div class="field">
+          <label>Reduce Chargeback Rate By %</label>
+          <input type="number" id="sim-cb-reduce" value="25" min="0" max="100">
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="runSimulation('chargeback')">Run Scenario →</button>
+    </div>
+  </div>
+
+  <div class="compare-panel" id="simResults" style="display:none;">
+    <div class="panel-title" style="margin-bottom:16px;">Scenario Comparison</div>
+    <div style="display:grid; grid-template-columns:160px 1fr 1fr 100px; gap:16px; margin-bottom:8px; font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:0.08em;">
+      <div>Metric</div><div>Baseline</div><div>Scenario</div><div>Change</div>
+    </div>
+    <div id="simResultsBody"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     TAB 6: AI COPILOT
+═══════════════════════════════════════ -->
+<div class="tab-content" id="tab-copilot">
+  <div class="section-header" style="padding-bottom:8px;">
+    <div class="section-title">AI Copilot</div>
+    <div class="section-sub">Ask payment-specific questions grounded in your data — powered by real LLM or local fallback</div>
+  </div>
+
+  <!-- API Key Config Panel -->
+  <div style="padding:0 32px 12px;">
+    <div style="background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:16px 20px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+        <div style="font-size:12px; font-weight:600; color:var(--text3); text-transform:uppercase; letter-spacing:0.08em;">LLM Configuration</div>
+        <div id="llmStatusBadge" class="badge badge-yellow">● Local Mode</div>
+      </div>
+      <div style="display:grid; grid-template-columns:160px 1fr 180px 90px; gap:10px; align-items:end;">
+        <div class="field" style="margin:0">
+          <label>Provider</label>
+          <select id="llmProvider" onchange="updateLLMProvider()" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:8px;color:var(--text);font-family:var(--sans);font-size:12px;">
+            <option value="none">— Local Mode (no API) —</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="openai">OpenAI (GPT-4)</option>
+            <option value="gemini">Google (Gemini)</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0">
+          <label>API Key</label>
+          <input type="password" id="llmApiKey" placeholder="Paste your API key here..." style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:8px 12px;color:var(--text);font-size:12px;font-family:var(--mono);">
+        </div>
+        <div class="field" style="margin:0">
+          <label>Model</label>
+          <select id="llmModel" style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:8px;color:var(--text);font-family:var(--sans);font-size:12px;">
+            <option value="">— select provider first —</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;color:transparent;margin-bottom:6px;">x</label>
+          <button class="btn btn-green btn-sm" style="width:100%" onclick="activateLLM()">Connect</button>
+        </div>
+      </div>
+      <div style="font-size:11px; color:var(--text3); margin-top:8px;">🔒 API key is stored only in browser memory and never sent anywhere except directly to the selected provider's API.</div>
+    </div>
+  </div>
+
+  <div class="quick-prompts">
+    <div class="qp" onclick="askCopilot(this.textContent)">Which card types cost the most?</div>
+    <div class="qp" onclick="askCopilot(this.textContent)">What is my authorization success rate?</div>
+    <div class="qp" onclick="askCopilot(this.textContent)">Which gateway has the highest fees?</div>
+    <div class="qp" onclick="askCopilot(this.textContent)">Where are my biggest margin leaks?</div>
+    <div class="qp" onclick="askCopilot(this.textContent)">Which segment causes the most chargebacks?</div>
+    <div class="qp" onclick="askCopilot(this.textContent)">How can I reduce payment costs by 5%?</div>
+    <div class="qp" onclick="askCopilot(this.textContent)">Why are payments being declined?</div>
+    <div class="qp" onclick="askCopilot(this.textContent)">Summarize my payment economics</div>
+  </div>
+
+  <div class="chat-container" style="margin-top:8px;">
+    <div class="chat-messages" id="chatMessages">
+      <div class="msg">
+        <div class="msg-avatar ai">AI</div>
+        <div class="msg-body">
+          <div class="msg-name">PayFlow AI</div>
+          <div class="msg-text">Hello! I'm your payment economics copilot. I work in two modes:<br><br>
+          <strong>🔌 LLM Mode</strong> — Add your API key above (Anthropic, OpenAI, or Gemini) and I'll use that model with your full transaction data as context for deep, nuanced answers.<br><br>
+          <strong>⚡ Local Mode</strong> — No API key needed. I'll answer using deterministic analysis of your data with pre-built payment intelligence logic.<br><br>
+          Either way, every answer is grounded in your actual numbers — no hallucinations.</div>
+        </div>
+      </div>
+    </div>
+    <div class="chat-input-area">
+      <input class="chat-input" id="chatInput" placeholder="Ask about your payment costs..." onkeydown="if(event.key==='Enter')sendChat()">
+      <button class="btn btn-primary" onclick="sendChat()">Send</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     TAB 7: AGENT WORKFLOWS
+═══════════════════════════════════════ -->
+<div class="tab-content" id="tab-agents">
+  <div class="section-header">
+    <div class="section-title">Agent Workflows</div>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:4px;">
+      <div class="section-sub">One-click automated payment intelligence analyses</div>
+      <div id="agentLLMBadge" class="badge badge-yellow" style="font-size:10px;">⚡ Local Mode</div>
+    </div>
+  </div>
+
+  <div class="workflow-grid">
+    <div class="workflow-card" onclick="runWorkflow('margin_leaks')">
+      <div class="wf-icon">🔍</div>
+      <div class="wf-title">Find Margin Leaks</div>
+      <div class="wf-desc">Identify top segments where fees, refunds, or chargebacks are disproportionately high vs volume.</div>
+      <div class="wf-badge">Automated Analysis</div>
+    </div>
+    <div class="workflow-card" onclick="runWorkflow('reduce_fees')">
+      <div class="wf-icon">📉</div>
+      <div class="wf-title">Reduce Fees by Target %</div>
+      <div class="wf-desc">Generate and rank scenarios to hit a specific cost reduction target with minimal operational risk.</div>
+      <div class="wf-badge">Scenario Engine</div>
+    </div>
+    <div class="workflow-card" onclick="runWorkflow('refund_hotspots')">
+      <div class="wf-icon">↩</div>
+      <div class="wf-title">Refund Hotspot Detection</div>
+      <div class="wf-desc">Find which card types, gateways, categories, or countries have abnormally high refund rates.</div>
+      <div class="wf-badge">Risk Analysis</div>
+    </div>
+    <div class="workflow-card" onclick="runWorkflow('cb_hotspots')">
+      <div class="wf-icon">🛡</div>
+      <div class="wf-title">Chargeback Hotspot Detection</div>
+      <div class="wf-desc">Identify chargeback-prone segments and estimate total loss including fees and investigation costs.</div>
+      <div class="wf-badge">Risk Analysis</div>
+    </div>
+    <div class="workflow-card" onclick="runWorkflow('routing')">
+      <div class="wf-icon">🔀</div>
+      <div class="wf-title">Routing Optimization</div>
+      <div class="wf-desc">Recommend gateway rerouting strategies based on fee differentials and transaction patterns.</div>
+      <div class="wf-badge">Optimization</div>
+    </div>
+    <div class="workflow-card" onclick="runWorkflow('summary')">
+      <div class="wf-icon">📊</div>
+      <div class="wf-title">Full Economics Summary</div>
+      <div class="wf-desc">Generate a complete natural-language summary of your merchant payment economics and key metrics.</div>
+      <div class="wf-badge">Report</div>
+    </div>
+  </div>
+
+  <div id="workflowOutput" style="display:none; margin: 0 32px 32px;">
+    <div class="panel">
+      <div class="panel-title" id="workflowTitle">Workflow Result</div>
+      <div class="result-output" id="workflowResult"></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /app -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+let state = {
+  transactions: [],
+  mappings: {},
+  analyzed: false,
+  computed: [],
+  summaries: {},
+  sortState: { card:{col:'total',dir:-1}, gw:{col:'total',dir:-1}, country:{col:'total',dir:-1}, rc:{col:'loss',dir:-1} }
+};
+
+let charts = {};
+
+// ═══════════════════════════════════════
+// DEFAULT FEE ASSUMPTIONS (HYPER-REALISTIC INDUSTRY STANDARD 2025)
+// ═══════════════════════════════════════
+let fees = {
+  interchange: [
+    // VISA — Regulated by Durbin Amendment (US) or Interchange++ rules (EU/UK)
+    { type:'Visa Debit (Reg. E)',      rate:0.05,  notes:'US regulated debit — Durbin cap 0.05% + $0.21 fixed (large issuer)' },
+    { type:'Visa Debit (Unregulated)', rate:0.80,  notes:'US small-issuer debit — exempt from Durbin, typical 0.80% + $0.15' },
+    { type:'Visa Credit (Classic)',    rate:1.51,  notes:'Standard consumer credit — US domestic, Visa Traditional' },
+    { type:'Visa Credit (Rewards)',    rate:1.65,  notes:'Cash-back / travel rewards — Visa Signature, typical 1.65%+$0.10' },
+    { type:'Visa Credit (Premium)',    rate:2.10,  notes:'Visa Infinite / high-end rewards, >$0.15 fixed component' },
+    { type:'Visa Corporate',           rate:2.50,  notes:'B2B corporate purchasing cards — Level 2/3 data required for best rate' },
+    { type:'Visa Business Debit',      rate:1.65,  notes:'SMB business debit, not Durbin-regulated' },
+    // MASTERCARD
+    { type:'Mastercard Debit (Reg.)',  rate:0.05,  notes:'US regulated Mastercard debit — Durbin cap' },
+    { type:'Mastercard Debit (Unreg)', rate:0.82,  notes:'Unregulated Mastercard debit — ~0.82% + $0.15' },
+    { type:'Mastercard Credit (Std)',  rate:1.58,  notes:'MC World / Standard consumer credit' },
+    { type:'Mastercard Credit (World)',rate:1.73,  notes:'MC World Elite — premium consumer rewards card' },
+    { type:'Mastercard Corporate',     rate:2.45,  notes:'Corporate/purchasing card — interchange optimization via L3 data' },
+    // AMEX — Proprietary network, OptBlue program
+    { type:'Amex (Consumer)',          rate:1.80,  notes:'Amex OptBlue consumer — negotiated rate, not open network' },
+    { type:'Amex (Premium Rewards)',   rate:2.30,  notes:'Amex Platinum/Gold OptBlue — higher rewards funded by interchange' },
+    { type:'Amex (Corporate)',         rate:2.89,  notes:'Amex corporate/business card — highest interchange in market' },
+    // DISCOVER
+    { type:'Discover (Consumer)',      rate:1.56,  notes:'Discover consumer credit — typically 1.56% + $0.10' },
+    { type:'Discover (Premium)',       rate:1.87,  notes:'Discover Miles / premium rewards' },
+    // ACH / BANK RAILS — not card interchange, processor margin only
+    { type:'ACH (Credit Push)',        rate:0.20,  notes:'ACH credit — Nacha same-day ACH, typically 0.20-0.50% capped ~$5' },
+    { type:'ACH (Debit Pull)',         rate:0.25,  notes:'ACH debit pull — recurring billing, ~0.25-0.75%, $5 cap' },
+    { type:'SEPA Credit Transfer',    rate:0.10,  notes:'EU SEPA CT — low cost, up to €100K, EBA Clearing / TIPS' },
+    { type:'UK Faster Payments',       rate:0.05,  notes:'UK FPS — near-zero cost, £1M limit, real-time settlement' },
+    { type:'RTP / FedNow',             rate:0.15,  notes:'US Real-Time Payments — RTP network, $0.045 per transaction flat' },
+  ],
+  network: [
+    // Network assessment fees are charged on top of interchange — these are published schedule rates
+    { network:'Visa',        pct:0.1400, fixed:0.0195, notes:'Visa Base II (0.14%) + NABU ($0.0195/txn) + APF ($0.0015) — card-not-present' },
+    { network:'Mastercard',  pct:0.1300, fixed:0.0250, notes:'MC Assessment (0.13%) + Network Access (0.025/txn) + Cross-Border surcharge if applicable' },
+    { network:'Amex',        pct:0.1500, fixed:0.0300, notes:'Amex OptBlue network fee (0.15%) + Data Usage ($0.03/txn) — not interchange-plus' },
+    { network:'Discover',    pct:0.1300, fixed:0.0185, notes:'Discover Data Usage (0.13%) + Network Authorization ($0.0185/txn)' },
+    { network:'ACH/BACS',    pct:0.0000, fixed:0.0450, notes:'Nacha — flat $0.045/txn operator fee. No % component.' },
+    { network:'SEPA',        pct:0.0000, fixed:0.0200, notes:'SEPA — EBA STEP2 clearing €0.002–€0.02/txn, very low' },
+    { network:'RTP/FedNow',  pct:0.0000, fixed:0.0450, notes:'US RTP — $0.045/txn send fee. FedNow $0.045 send + $0.01 receive' },
+  ],
+  gateway: [
+    // Gateway/processor fees — blended or IC+ pass-through models. These are MARKUP above interchange + network.
+    { gateway:'Stripe',       pct:0.30, fixed:0.30, notes:'Stripe standard: 2.9%+$0.30 blended. Approx 0.30% markup + $0.30 on IC+ (large merchant negotiated)' },
+    { gateway:'Adyen',        pct:0.12, fixed:0.13, notes:'Adyen processing markup: ~€0.11-0.15 + 0.10-0.14% above IC+. Competitive at scale (>$10M GMV)' },
+    { gateway:'Checkout.com', pct:0.15, fixed:0.15, notes:'Checkout.com: IC+ ~0.15%+$0.15. Negotiated rate for mid-market merchants' },
+    { gateway:'Braintree',    pct:0.30, fixed:0.30, notes:'Braintree (PayPal): 2.59%+$0.49 standard, ~0.30%+$0.30 above IC+ negotiated' },
+    { gateway:'Worldpay',     pct:0.20, fixed:0.18, notes:'Worldpay (FIS): competitive for enterprise, ~0.18-0.22% IC+ markup + $0.15-$0.20 fixed' },
+    { gateway:'Square',       pct:0.60, fixed:0.00, notes:'Square: 2.6% blended flat (in-person) / 2.9%+$0.30 online — no IC+ option, higher effective markup' },
+    { gateway:'Razorpay',     pct:0.18, fixed:0.00, notes:'Razorpay India: 2% flat (domestic cards), no per-txn fixed. Competitive in India market' },
+    { gateway:'Stripe (EU)',  pct:0.25, fixed:0.25, notes:'Stripe EU (1.5% domestic / 2.5% non-EU). Interchange capped at 0.2-0.3% per EU regulations' },
+  ]
+};
+
+// ═══════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  const navItems = document.querySelectorAll('.nav-item');
+  const tabOrder = ['overview','import','fees','analysis','simulator','copilot','agents'];
+  const idx = tabOrder.indexOf(tab);
+  if(navItems[idx]) navItems[idx].classList.add('active');
+}
+
+// ═══════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════
+function showToast(msg, dur=3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+// ═══════════════════════════════════════
+// FEE TABLES RENDERING
+// ═══════════════════════════════════════
+function renderFeeTables() {
+  // Interchange
+  const ib = document.getElementById('interchangeBody');
+  ib.innerHTML = fees.interchange.map((r,i) => `
+    <tr>
+      <td><input type="text" value="${r.type}" onchange="fees.interchange[${i}].type=this.value" style="width:130px;"></td>
+      <td><input type="number" value="${r.rate}" step="0.01" onchange="fees.interchange[${i}].rate=parseFloat(this.value)">%</td>
+      <td><input type="text" value="${r.notes}" onchange="fees.interchange[${i}].notes=this.value" style="width:140px;"></td>
+      <td><button class="del-btn" onclick="fees.interchange.splice(${i},1);renderFeeTables()">✕</button></td>
+    </tr>`).join('');
+
+  // Network
+  const nb = document.getElementById('networkBody');
+  nb.innerHTML = fees.network.map((r,i) => `
+    <tr>
+      <td><input type="text" value="${r.network}" onchange="fees.network[${i}].network=this.value" style="width:100px;"></td>
+      <td><input type="number" value="${r.pct}" step="0.01" onchange="fees.network[${i}].pct=parseFloat(this.value)">%</td>
+      <td><input type="number" value="${r.fixed}" step="0.01" onchange="fees.network[${i}].fixed=parseFloat(this.value)"></td>
+      <td><input type="text" value="${r.notes}" onchange="fees.network[${i}].notes=this.value" style="width:120px;"></td>
+      <td><button class="del-btn" onclick="fees.network.splice(${i},1);renderFeeTables()">✕</button></td>
+    </tr>`).join('');
+
+  // Gateway
+  const gb = document.getElementById('gatewayBody');
+  gb.innerHTML = fees.gateway.map((r,i) => `
+    <tr>
+      <td><input type="text" value="${r.gateway}" onchange="fees.gateway[${i}].gateway=this.value" style="width:100px;"></td>
+      <td><input type="number" value="${r.pct}" step="0.01" onchange="fees.gateway[${i}].pct=parseFloat(this.value)">%</td>
+      <td><input type="number" value="${r.fixed}" step="0.01" onchange="fees.gateway[${i}].fixed=parseFloat(this.value)"></td>
+      <td><input type="text" value="${r.gateway==='Stripe'?'Standard':'Custom'}" style="width:120px;"></td>
+      <td><button class="del-btn" onclick="fees.gateway.splice(${i},1);renderFeeTables()">✕</button></td>
+    </tr>`).join('');
+}
+
+function addInterchangeRow() { fees.interchange.push({type:'New Card',rate:1.50,notes:''}); renderFeeTables(); }
+function addNetworkRow() { fees.network.push({network:'New',pct:0.10,fixed:0.01,notes:''}); renderFeeTables(); }
+function addGatewayRow() { fees.gateway.push({gateway:'New',pct:0.30,fixed:0.20,notes:''}); renderFeeTables(); }
+
+function resetFees() {
+  fees.interchange = [
+    { type:'Visa Debit (Reg. E)',        rate:0.05,  notes:'US regulated — Durbin cap (large issuer, >$10B assets)' },
+    { type:'Visa Debit (Unregulated)',   rate:0.80,  notes:'Small-issuer debit, Durbin-exempt, ~0.80%+$0.15' },
+    { type:'Visa Credit (Classic)',      rate:1.51,  notes:'Standard consumer credit — Visa Traditional domestic' },
+    { type:'Visa Credit (Rewards)',      rate:1.65,  notes:'Cash-back / travel rewards — Visa Signature 1.65%+$0.10' },
+    { type:'Visa Credit (Premium)',      rate:2.10,  notes:'Visa Infinite / high-end rewards, >$0.15 fixed component' },
+    { type:'Visa Corporate',             rate:2.50,  notes:'B2B corporate purchasing — L2/L3 data reduces to ~1.90%' },
+    { type:'Visa Business Debit',        rate:1.65,  notes:'SMB business debit — not Durbin regulated, ~1.65%+$0.20' },
+    { type:'Mastercard Debit (Reg.)',    rate:0.05,  notes:'US regulated Mastercard debit — Durbin cap' },
+    { type:'Mastercard Debit (Unreg)',   rate:0.82,  notes:'Unregulated Mastercard debit — ~0.82%+$0.15' },
+    { type:'Mastercard Credit (Std)',    rate:1.58,  notes:'MC Standard consumer credit — World tier' },
+    { type:'Mastercard Credit (World)',  rate:1.73,  notes:'MC World Elite — premium rewards card' },
+    { type:'Mastercard Corporate',       rate:2.45,  notes:'Corporate purchasing — L3 data saves ~40bps' },
+    { type:'Amex (Consumer)',            rate:1.80,  notes:'Amex OptBlue consumer — negotiated program rate' },
+    { type:'Amex (Premium Rewards)',     rate:2.30,  notes:'Amex Platinum/Gold OptBlue — rewards funded by IC' },
+    { type:'Amex (Corporate)',           rate:2.89,  notes:'Amex corporate card — highest IC in market' },
+    { type:'Discover (Consumer)',        rate:1.56,  notes:'Discover consumer credit — 1.56%+$0.10' },
+    { type:'Discover (Premium)',         rate:1.87,  notes:'Discover Miles / premium rewards tier' },
+    { type:'ACH (Credit Push)',          rate:0.20,  notes:'Nacha same-day ACH credit push, ~0.20–0.50%, cap ~$5' },
+    { type:'ACH (Debit Pull)',           rate:0.25,  notes:'Recurring billing ACH debit pull, ~0.25–0.75%, $5 cap' },
+    { type:'SEPA Credit Transfer',       rate:0.10,  notes:'EU SEPA CT — EBA Clearing/TIPS, near-zero cost' },
+    { type:'UK Faster Payments',         rate:0.05,  notes:'UK FPS — £1M limit, real-time, near-zero cost' },
+    { type:'RTP / FedNow',              rate:0.15,  notes:'US RTP — $0.045/txn flat (TCH); FedNow $0.045 send' },
+  ];
+  fees.network = [
+    { network:'Visa',       pct:0.1400, fixed:0.0195, notes:'Base II (0.14%) + NABU ($0.0195) + APF ($0.0015) — CNP' },
+    { network:'Mastercard', pct:0.1300, fixed:0.0250, notes:'Assessment (0.13%) + Network Access ($0.025/txn)' },
+    { network:'Amex',       pct:0.1500, fixed:0.0300, notes:'OptBlue network (0.15%) + Data Usage ($0.03/txn)' },
+    { network:'Discover',   pct:0.1300, fixed:0.0185, notes:'Data Usage (0.13%) + Network Auth ($0.0185/txn)' },
+    { network:'ACH/BACS',   pct:0.0000, fixed:0.0450, notes:'Nacha flat $0.045/txn operator fee, no % component' },
+    { network:'SEPA',       pct:0.0000, fixed:0.0200, notes:'EBA STEP2 clearing €0.002–€0.02/txn' },
+    { network:'RTP/FedNow', pct:0.0000, fixed:0.0450, notes:'US RTP $0.045 send + $0.01 receive' },
+  ];
+  fees.gateway = [
+    { gateway:'Stripe',       pct:0.30, fixed:0.30, notes:'IC+ ~0.30% markup + $0.30 — negotiated mid-market rate' },
+    { gateway:'Adyen',        pct:0.12, fixed:0.13, notes:'IC+ ~0.12% + €0.11–$0.13 — enterprise pricing >$10M GMV' },
+    { gateway:'Checkout.com', pct:0.15, fixed:0.15, notes:'IC+ 0.15% + $0.15 — competitive MENA/APAC' },
+    { gateway:'Braintree',    pct:0.30, fixed:0.30, notes:'IC+ ~0.30% + $0.30 (2.59%+$0.49 list, negotiated)' },
+    { gateway:'Worldpay',     pct:0.20, fixed:0.18, notes:'Enterprise IC+ 0.18–0.22% + $0.15–$0.18 — FIS/Worldpay' },
+    { gateway:'Square',       pct:0.60, fixed:0.00, notes:'2.6% flat in-person / 2.9%+$0.30 online — no IC+ option' },
+    { gateway:'Razorpay',     pct:0.18, fixed:0.00, notes:'2% flat domestic India — competitive emerging market rate' },
+    { gateway:'Stripe (EU)',  pct:0.25, fixed:0.25, notes:'1.5% EU domestic / 2.5% non-EU — EC interchange cap benefit' },
+  ];
+  document.getElementById('defaultFixed').value = '0.10';
+  document.getElementById('crossBorderFee').value = '0.60';
+  document.getElementById('fxFee').value = '1.00';
+  document.getElementById('refundFee').value = '0.50';
+  document.getElementById('chargebackFee').value = '25.00';
+  document.getElementById('investigationCost').value = '15.00';
+  renderFeeTables();
+  showToast('Fees reset to industry-standard defaults (2025)');
+}
+
+function saveAndRecalculate() {
+  if(state.transactions.length > 0) {
+    computeTransactions();
+    buildSummaries();
+    renderOverview();
+    renderAnalysis();
+    showToast('Fees saved & analysis recalculated ✓');
+  } else {
+    showToast('Fees saved — upload data to analyze');
+  }
+}
+
+// ═══════════════════════════════════════
+// FILE UPLOAD & PARSING
+// ═══════════════════════════════════════
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  if(e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+});
+
+function handleFile(e) {
+  if(e.target.files[0]) processFile(e.target.files[0]);
+}
+
+async function processFile(file) {
+  const parseStatus = document.getElementById('parseStatus');
+  const parseProg = document.getElementById('parseProg');
+  const parseStatusText = document.getElementById('parseStatusText');
+  const parseDetail = document.getElementById('parseDetail');
+  parseStatus.style.display = 'block';
+  document.getElementById('fileInfo').style.display = 'none';
+  document.getElementById('mappingSection').style.display = 'none';
+  document.getElementById('previewSection').style.display = 'none';
+
+  parseStatusText.textContent = 'Reading file...';
+  parseProg.style.width = '10%';
+  parseDetail.textContent = `File: ${file.name} (${(file.size/1024).toFixed(1)} KB)`;
+
+  await sleep(200);
+  parseProg.style.width = '30%';
+  parseStatusText.textContent = 'Parsing data...';
+  parseDetail.textContent = 'Detecting columns and rows...';
+
+  let rows = [];
+  let headers = [];
+
+  try {
+    if(file.name.endsWith('.csv')) {
+      const text = await file.text();
+      const lines = text.split('\n').filter(l => l.trim());
+      headers = parseCSVLine(lines[0]);
+      for(let i=1;i<lines.length;i++) {
+        if(!lines[i].trim()) continue;
+        const vals = parseCSVLine(lines[i]);
+        const row = {};
+        headers.forEach((h,idx) => row[h] = vals[idx] || '');
+        rows.push(row);
+      }
+    } else {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      parseDetail.textContent = `Sheet: ${wb.SheetNames[0]}`;
+      const data = XLSX.utils.sheet_to_json(sheet, {defval:''});
+      if(data.length > 0) {
+        headers = Object.keys(data[0]);
+        rows = data;
+      }
+    }
+
+    await sleep(300);
+    parseProg.style.width = '70%';
+    parseStatusText.textContent = 'Auto-mapping columns...';
+    parseDetail.textContent = `Found ${rows.length} rows, ${headers.length} columns`;
+
+    await sleep(300);
+    parseProg.style.width = '100%';
+    parseStatusText.textContent = 'Complete!';
+
+    document.getElementById('parseSpinner').style.display = 'none';
+
+    state.rawHeaders = headers;
+    state.rawRows = rows;
+
+    // Show file info
+    document.getElementById('fileInfo').style.display = 'block';
+    document.getElementById('fileInfoName').textContent = file.name;
+    document.getElementById('fileInfoMeta').textContent = `${rows.length} transactions · ${headers.length} columns`;
+    document.getElementById('fileInfoRows').textContent = `${rows.length} rows`;
+
+    // Auto-map
+    buildMappingUI(headers);
+    document.getElementById('mappingSection').style.display = 'block';
+    showPreview(rows, headers);
+
+  } catch(e) {
+    parseStatusText.textContent = '✗ Parse error: ' + e.message;
+    parseDetail.textContent = 'Please check the file format and try again';
+    parseProg.style.width = '100%';
+    parseProg.style.background = 'var(--red)';
+  }
+}
+
+function parseCSVLine(line) {
+  const result = [];
+  let cur = '', inQ = false;
+  for(let c of line) {
+    if(c === '"') inQ = !inQ;
+    else if(c === ',' && !inQ) { result.push(cur.trim()); cur = ''; }
+    else cur += c;
+  }
+  result.push(cur.trim());
+  return result;
+}
+
+const fieldMap = {
+  transaction_id:       ['transaction_id','txn_id','id','trans_id','transaction','order_id'],
+  date:                 ['date','transaction_date','txn_date','created_at','timestamp'],
+  amount:               ['amount','transaction_amount','total','value','amt'],
+  currency:             ['currency','curr','ccy'],
+  card_type:            ['card_type','card','card_brand','payment_type','cardtype'],
+  card_brand:           ['card_brand','brand','card_network_brand','scheme'],
+  network:              ['network','card_network','scheme','network_name'],
+  gateway:              ['gateway','processor','acquirer','payment_gateway'],
+  acquirer:             ['acquirer','acquiring_bank','acquirer_name'],
+  country:              ['country','merchant_country','country_code','txn_country','issuer_country'],
+  cross_border:         ['cross_border','crossborder','is_cross_border','international'],
+  fx:                   ['fx','fx_applied','foreign_exchange','is_fx','fx_transaction'],
+  authorization_status: ['authorization_status','auth_status','status','auth_result','captured'],
+  decline_reason:       ['decline_reason','decline_code','failure_reason','error_code'],
+  refund:               ['refund','is_refund','refunded','type'],
+  chargeback:           ['chargeback','is_chargeback','dispute'],
+  fee_paid:             ['fee_paid','fee','actual_fee','processing_fee','fees'],
+  merchant_category:    ['merchant_category','mcc','category','merchant_cat'],
+  payment_method:       ['payment_method','method','pay_method'],
+  customer_segment:     ['customer_segment','segment','customer_type'],
+  auth_latency_ms:      ['auth_latency_ms','latency','latency_ms','response_time_ms','auth_time'],
+  settlement_days:      ['settlement_days','settle_days','days_to_settle','settlement_lag'],
+};
+
+function buildMappingUI(headers) {
+  const grid = document.getElementById('mappingGrid');
+  const lowerHeaders = headers.map(h => h.toLowerCase().replace(/\s+/g,'_'));
+
+  state.mappings = {};
+  Object.keys(fieldMap).forEach(field => {
+    const candidates = fieldMap[field];
+    const found = candidates.find(c => lowerHeaders.includes(c));
+    if(found) {
+      const origIdx = lowerHeaders.indexOf(found);
+      state.mappings[field] = headers[origIdx];
+    }
+  });
+
+  grid.innerHTML = Object.keys(fieldMap).map(field => `
+    <div class="mapping-row">
+      <div class="mapping-field">${field.replace(/_/g,' ')}</div>
+      <div class="mapping-arrow">→</div>
+      <select class="mapping-select" id="map_${field}" onchange="state.mappings['${field}']=this.value">
+        <option value="">— not mapped —</option>
+        ${headers.map(h => `<option value="${h}" ${state.mappings[field]===h?'selected':''}>${h}</option>`).join('')}
+      </select>
+      ${state.mappings[field]?'<span class="badge badge-green" style="font-size:10px;">auto</span>':'<span style="width:40px;"></span>'}
+    </div>`).join('');
+}
+
+function showPreview(rows, headers) {
+  const previewRows = rows.slice(0, 5);
+  const table = document.getElementById('previewTable');
+  const count = document.getElementById('previewCount');
+  count.textContent = `first 5 of ${rows.length}`;
+
+  table.innerHTML = `
+    <thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${previewRows.map(r=>`<tr>${headers.map(h=>`<td>${r[h]||''}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  document.getElementById('previewSection').style.display = 'block';
+}
+
+function downloadSample(format) {
+  const rows = state.transactions.length > 0 ? state.transactions : [];
+  if(rows.length === 0) return showToast('Data not ready yet — wait a moment and try again');
+
+  // ── Master field list: all 26 fields the app can analyze ──
+  const MASTER_FIELDS = [
+    'transaction_id','order_id','customer_id','date','amount','currency',
+    'payment_method','card_type','card_brand','network','gateway','acquirer',
+    'issuer_country','merchant_country','cross_border','fx_applied',
+    'authorization_status','decline_reason','captured','refund','chargeback',
+    'fee_paid','merchant_category','customer_segment','auth_latency_ms','settlement_days'
+  ];
+  const MASTER_LABELS = [
+    'Transaction ID','Order ID','Customer ID','Date','Amount','Currency',
+    'Payment Method','Card Type','Card Brand','Network','Gateway','Acquirer',
+    'Issuer Country','Merchant Country','Cross Border','FX Applied',
+    'Authorization Status','Decline Reason','Captured','Refund','Chargeback',
+    'Fee Paid','Merchant Category','Customer Segment','Auth Latency (ms)','Settlement Days'
+  ];
+
+  // Resolve field value from transaction — handles field aliases
+  function getF(t, field) {
+    if(t[field] !== undefined && t[field] !== null && t[field] !== '') return t[field];
+    const map = {
+      fx_applied:           ['fx'],
+      issuer_country:       ['country'],
+      authorization_status: t.authorized === false ? 'declined' : (t.authorization_status||'approved'),
+      captured:             t.captured !== undefined ? t.captured : t.authorized !== false,
+      card_brand:           t.card_brand || t.network || '',
+      acquirer:             t.acquirer || t.gateway || '',
+      merchant_country:     'US',
+    };
+    if(map[field] !== undefined) {
+      if(typeof map[field] === 'string' || typeof map[field] === 'boolean') return map[field];
+      if(Array.isArray(map[field])) { for(const a of map[field]) if(t[a]!==undefined&&t[a]!==null&&t[a]!=='') return t[a]; }
+    }
+    return '';
+  }
+  function serialise(v) {
+    if(v === null || v === undefined) return '';
+    if(typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+    return v;
+  }
+
+  const fmt = format || 'xlsx';
+
+  if(fmt === 'csv') {
+    const lines = [MASTER_FIELDS.join(',')];
+    rows.forEach(t => {
+      lines.push(MASTER_FIELDS.map(h => {
+        const v = String(serialise(getF(t,h)));
+        return (v.includes(',') || v.includes('"') || v.includes('\n'))
+          ? '"' + v.replace(/"/g,'""') + '"' : v;
+      }).join(','));
+    });
+    const blob = new Blob([lines.join('\n')], {type:'text/csv'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `payflow-master-dataset-${rows.length}rows.csv`;
+    a.click();
+    showToast(`\u2713 CSV exported \u2014 ${rows.length.toLocaleString()} rows \u00b7 26 fields`);
+
+  } else {
+    showToast('Building Excel workbook\u2026 please wait');
+    setTimeout(() => {
+      try {
+        const s = state.summaries || {};
+        const fN = n => (n && !isNaN(n)) ? Math.round(n*100)/100 : 0;
+        const txnN = s.txnCount || rows.length || 1;
+
+        // ─── Sheet 1: Transactions ───────────────────────────────────────
+        const wsData = [MASTER_LABELS];
+        const NUM_FIELDS = new Set(['amount','fee_paid','auth_latency_ms','settlement_days']);
+        rows.forEach(t => {
+          wsData.push(MASTER_FIELDS.map(h => {
+            let v = getF(t, h);
+            if(v === null || v === undefined) v = '';
+            if(typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+            if(NUM_FIELDS.has(h)) { const n=parseFloat(v); return isNaN(n)?'':n; }
+            return v;
+          }));
+        });
+        const ws1 = XLSX.utils.aoa_to_sheet(wsData);
+        ws1['!cols'] = [
+          {wch:14},{wch:13},{wch:13},{wch:12},{wch:10},{wch:8},
+          {wch:22},{wch:28},{wch:13},{wch:12},{wch:14},{wch:16},
+          {wch:15},{wch:16},{wch:12},{wch:10},{wch:20},{wch:22},
+          {wch:10},{wch:8},{wch:12},{wch:10},{wch:28},{wch:18},
+          {wch:16},{wch:14}
+        ];
+        ws1['!autofilter'] = {ref:`A1:Z1`};
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws1, 'Transactions');
+
+        // ─── Sheet 2: Analytics Summary ──────────────────────────────────
+        const dec = s.declineReasons || [];
+        const gwRows = (s.byGateway||[]).map(g=>[
+          g.key, g.count, fN(g.volume), fN(g.fees), fN(g.effPct)+'%',
+          fN(g.authRate)+'%', fN(g.refundRate)+'%', fN(g.cbRate)+'%',
+          g.avgLatency?Math.round(g.avgLatency)+'ms':'—',
+          g.avgSettleDays?fN(g.avgSettleDays)+'d':'—'
+        ]);
+        const cardRows = (s.byCard||[]).map(c=>[
+          c.key, c.count, fN(c.volume), fN(c.fees), fN(c.effPct)+'%',
+          fN(c.refundRate||0)+'%', fN(c.cbRate||0)+'%'
+        ]);
+        const countryRows = (s.byCountry||[]).slice(0,20).map(c=>[
+          c.key, c.count, fN(c.volume), fN(c.fees), fN(c.effPct)+'%', c.xb
+        ]);
+        const catRows = (s.byCategory||[]).map(c=>[
+          c.key, c.count, fN(c.volume), fN(c.fees), fN(c.effPct)+'%',
+          fN(c.refundRate||0)+'%', fN(c.cbRate||0)+'%'
+        ]);
+        const mixRows = (s.payMix||[]).map(p=>[p.method, p.count, fN(p.pct)+'%']);
+
+        const sum = [
+          ['PayFlow AI \u2014 Master Payment Analytics Summary','','',''],
+          ['GlobalMerch Inc. \u00b7 Full Year 2025 \u00b7 '+rows.length.toLocaleString()+' Transactions','','',''],
+          ['','','',''],
+          ['\u2500\u2500 VOLUME & CONVERSION \u2500\u2500','','',''],
+          ['Metric','Value','Unit','Notes'],
+          ['Total Transactions',          txnN,                               'txns', 'All payment attempts'],
+          ['Approved Transactions',        s.approvedCount||txnN,             'txns', 'Authorized & captured'],
+          ['Declined Transactions',        s.declinedCount||0,                'txns', 'Rejected by issuer'],
+          ['Authorization Rate',           fN(s.authRate||100)+'%',           '',     'Industry benchmark ~94%'],
+          ['Decline Rate',                 fN(s.declineRate||0)+'%',          '',     ''],
+          ['Total Payment Volume ($)',     fN(s.totalVolume||0),              '$',    'GMV of approved transactions'],
+          ['Average Order Value ($)',      fN(s.aov||0),                      '$',    'Volume / approved transactions'],
+          ['','','',''],
+          ['\u2500\u2500 COST OF PAYMENTS \u2500\u2500','','',''],
+          ['Metric','Value','Unit','Notes'],
+          ['Total Processing Fees ($)',    fN(s.totalFees||0),                '$',    'Interchange + network + gateway'],
+          ['Effective Fee Rate',           fN(s.effPct||0)+'%',               '',     'Fees / GMV'],
+          ['Interchange Fees ($)',         fN(s.interchangeTotal||0),         '$',    'Paid to issuing bank'],
+          ['Network Assessment Fees ($)',  fN(s.networkTotal||0),             '$',    'Visa/MC scheme fees'],
+          ['Gateway Processing Fees ($)',  fN(s.gatewayTotal||0),             '$',    'Processor IC+ markup'],
+          ['Cross-Border Fees ($)',        fN(s.xbTotal||0),                  '$',    '0.60% surcharge'],
+          ['FX Conversion Fees ($)',       fN(s.fxTotal||0),                  '$',    '1.00% spread'],
+          ['','','',''],
+          ['\u2500\u2500 DISPUTE COSTS \u2500\u2500','','',''],
+          ['Metric','Value','Unit','Notes'],
+          ['Refund Count',                s.refundCount||0,                   'txns', ''],
+          ['Refund Rate',                 fN((s.refundCount||0)/txnN*100)+'%','',     'Industry avg 1\u20133%'],
+          ['Refund Losses ($)',           fN(s.totalRefunds||0),              '$',    'Irrecoverable processing fees'],
+          ['Chargeback Count',            s.cbCount||0,                      'txns', ''],
+          ['Chargeback Rate',             fN((s.cbCount||0)/txnN*100)+'%',   '',     'Visa threshold: 0.9%'],
+          ['Chargeback Losses ($)',        fN(s.totalCB||0),                  '$',    'Txn + fees + $25 CB fee + $15 invest.'],
+          ['Total Cost of Payments ($)',  fN(s.totalCost||0),                '$',    'All fees + disputes combined'],
+          ['Cost as % of GMV',            fN((s.totalCost||0)/(s.totalVolume||1)*100)+'%','',''],
+          ['','','',''],
+          ...(dec.length?[
+            ['\u2500\u2500 DECLINE REASON BREAKDOWN \u2500\u2500','','',''],
+            ['Decline Reason','Count','% of Declines','Recommended Action'],
+            ...dec.map(d=>[d.reason,d.count,fN(d.pct)+'%',
+              d.reason.includes('funds')?'Smart retry after 24\u201348h':
+              d.reason.includes('Fraud')?'Review 3DS2 / fraud rules':
+              d.reason.includes('Auth')?'Audit 3DS flow':'Review issuer relationship'
+            ]),
+            ['','','',''],
+          ]:[]),
+          ...(gwRows.length?[
+            ['\u2500\u2500 GATEWAY PERFORMANCE COMPARISON \u2500\u2500','','','','','','','','',''],
+            ['Gateway','Txns','Volume ($)','Fees ($)','Eff. Rate','Auth Rate','Refund Rate','CB Rate','Avg Latency','Avg Settle'],
+            ...gwRows,['','','','','','','','','',''],
+          ]:[]),
+          ...(cardRows.length?[
+            ['\u2500\u2500 CARD TYPE BREAKDOWN \u2500\u2500','','','','','',''],
+            ['Card Type','Txns','Volume ($)','Fees ($)','Eff. Rate','Refund Rate','CB Rate'],
+            ...cardRows,['','','','','','',''],
+          ]:[]),
+          ...(countryRows.length?[
+            ['\u2500\u2500 TOP COUNTRIES BY COST \u2500\u2500','','','','',''],
+            ['Country','Txns','Volume ($)','Fees ($)','Eff. Rate','Cross-Border Txns'],
+            ...countryRows,['','','','','',''],
+          ]:[]),
+          ...(catRows.length?[
+            ['\u2500\u2500 MERCHANT CATEGORY BREAKDOWN \u2500\u2500','','','','','',''],
+            ['Category','Txns','Volume ($)','Fees ($)','Eff. Rate','Refund Rate','CB Rate'],
+            ...catRows,['','','','','','',''],
+          ]:[]),
+          ...(mixRows.length?[
+            ['\u2500\u2500 PAYMENT METHOD MIX \u2500\u2500','',''],
+            ['Method','Count','% of Txns'],
+            ...mixRows,
+          ]:[]),
+        ];
+        const ws2 = XLSX.utils.aoa_to_sheet(sum);
+        ws2['!cols'] = [{wch:34},{wch:16},{wch:12},{wch:44}];
+        XLSX.utils.book_append_sheet(wb, ws2, 'Analytics Summary');
+
+        // ─── Sheet 3: Field Dictionary ────────────────────────────────────
+        const dict = [
+          ['PayFlow AI \u2014 Field Dictionary','',''],
+          ['All 26 fields in the Transactions sheet','',''],
+          ['','',''],
+          ['Field Name','Type','Description & Accepted Values'],
+          ['transaction_id','String','Unique transaction ID \u2014 e.g. TXN-000001'],
+          ['order_id','String','Order reference \u2014 e.g. ORD-000001'],
+          ['customer_id','String','Customer identifier \u2014 e.g. CUST-00001'],
+          ['date','Date','Transaction date in YYYY-MM-DD format'],
+          ['amount','Decimal','Transaction amount in the local currency (numeric)'],
+          ['currency','String','ISO 4217 code: USD, GBP, EUR, AED, INR, SGD, AUD, CAD, JPY, BRL, etc.'],
+          ['payment_method','String','Card (CNP) | Card (CP) | Wallet / Apple Pay | Wallet / Google Pay | ACH / Bank Transfer | Buy Now Pay Later | PayPal'],
+          ['card_type','String','Full product name: Visa Credit (Classic) | Visa Credit (Rewards) | Visa Credit (Premium) | Visa Debit (Reg. E) | Visa Corporate | Mastercard Credit (Std) | Mastercard Credit (World) | Mastercard Debit (Reg.) | Mastercard Corporate | Amex (Consumer) | Amex (Premium Rewards) | Amex (Corporate) | Discover (Consumer) | ACH (Debit Pull)'],
+          ['card_brand','String','Visa | Mastercard | Amex | Discover | ACH'],
+          ['network','String','Processing network: Visa | Mastercard | Amex | Discover | ACH/BACS'],
+          ['gateway','String','Stripe | Adyen | Checkout.com | Braintree | Worldpay | Razorpay | Square'],
+          ['acquirer','String','Acquiring bank name (e.g. Stripe Bank, Adyen Bank)'],
+          ['issuer_country','String','ISO-3166 country code of the cardholder / customer: US | GB | DE | FR | CA | AU | SG | AE | NL | IN | JP | BR | MX | SE | HK | SA | NO | PL | ZA | IT | IE'],
+          ['merchant_country','String','ISO-3166 country code of merchant (US for this dataset)'],
+          ['cross_border','Boolean','TRUE if issuer_country differs from merchant_country, else FALSE'],
+          ['fx_applied','Boolean','TRUE if foreign exchange conversion was needed (non-USD currency), else FALSE'],
+          ['authorization_status','String','approved \u2014 transaction authorized and captured | declined \u2014 rejected by issuer'],
+          ['decline_reason','String','Only populated when authorization_status = declined. Values: Insufficient funds | Issuer decline | Fraud suspected | Authentication failure | Card expired | Do not honour | (blank if approved)'],
+          ['captured','Boolean','TRUE if funds were successfully captured (mirrors authorization_status=approved)'],
+          ['refund','Boolean','TRUE if this transaction was subsequently refunded by the merchant'],
+          ['chargeback','Boolean','TRUE if a chargeback / dispute was filed by the cardholder. Cannot be TRUE if refund=TRUE'],
+          ['fee_paid','Decimal','Actual processing fee in USD. 0.00 for declined transactions. Computed as: interchange + network + gateway IC+ markup + cross-border (0.60%) + FX (1.00%)'],
+          ['merchant_category','String','SaaS / Subscriptions | eCommerce \u2014 Electronics | eCommerce \u2014 Fashion | Travel & Hospitality | eCommerce \u2014 General | B2B / Marketplace | Food & Delivery | Health & Wellness | Entertainment / Gaming | Education / EdTech | Financial Services | Luxury / Premium Goods'],
+          ['customer_segment','String','Consumer | SMB | Mid-Market | Enterprise | Startup'],
+          ['auth_latency_ms','Integer','Time from authorization request to response in milliseconds. Stripe avg ~180ms, Adyen ~145ms, Checkout.com ~210ms'],
+          ['settlement_days','Integer','Business days from transaction date to settlement in merchant bank. Cards: 1\u20133 days. ACH: 2\u20135 days. Cross-border adds +1 day'],
+          ['','',''],
+          ['\u2500\u2500 HOW TO USE THIS FILE IN PAYFLOW AI \u2500\u2500','',''],
+          ['Step','Action','Notes'],
+          ['1','Go to Import Data tab and click Choose File or drag this file in','XLSX and CSV both supported'],
+          ['2','All 26 columns are auto-detected and mapped','Green "auto" badge confirms mapping'],
+          ['3','Click Process & Analyze','Chunked processing handles 15k+ rows without freezing'],
+          ['4','Overview tab shows KPIs including auth rate, AOV, decline rate, effective fee %',''],
+          ['5','Analysis tab shows gateway comparison, decline reasons, card type breakdown','Sortable columns'],
+          ['6','Simulator tab models routing changes, card mix shifts, refund/CB reduction','Real savings estimates'],
+          ['7','AI Copilot answers natural language questions grounded in your data','Add API key for LLM mode'],
+          ['8','Agent Workflows run one-click automated analyses','Margin leaks, routing optimisation, hotspots'],
+        ];
+        const ws3 = XLSX.utils.aoa_to_sheet(dict);
+        ws3['!cols'] = [{wch:22},{wch:12},{wch:90}];
+        XLSX.utils.book_append_sheet(wb, ws3, 'Field Dictionary');
+
+        XLSX.writeFile(wb, `payflow-master-dataset-${rows.length}rows.xlsx`);
+        showToast(`\u2713 Excel downloaded \u2014 ${rows.length.toLocaleString()} rows \u00b7 26 fields \u00b7 3 sheets`);
+
+      } catch(e) {
+        showToast('Export failed: ' + e.message);
+        console.error(e);
+      }
+    }, 150);
+  }
+}
+
+// ═══════════════════════════════════════
+// PROCESS & ANALYZE (chunked — handles 20k+ rows without freezing)
+// ═══════════════════════════════════════
+async function processAndAnalyze() {
+  const rows = state.rawRows;
+  if(!rows || rows.length === 0) return showToast('No data to process');
+
+  // Read current mappings from selects
+  Object.keys(fieldMap).forEach(field => {
+    const sel = document.getElementById('map_'+field);
+    if(sel) state.mappings[field] = sel.value;
+  });
+
+  const BOOL_TRUE = new Set(['true','1','yes','refund','chargeback','approved','success','captured']);
+  const AUTH_OK   = new Set(['approved','success','captured','authorised','authorized','ok','1','true']);
+  const get = (r, field) => {
+    const m = state.mappings[field];
+    return m ? (r[m] !== undefined ? String(r[m]) : '') : '';
+  };
+  const getBool = (r, field) => BOOL_TRUE.has(get(r, field).toLowerCase());
+
+  // Process in chunks of 2000 to keep UI responsive
+  const CHUNK = 2000;
+  const txns = [];
+  let skipped = 0;
+
+  document.getElementById('parseStatus').style.display = 'block';
+  document.getElementById('parseStatusText').textContent = 'Processing rows...';
+
+  for(let start = 0; start < rows.length; start += CHUNK) {
+    const chunk = rows.slice(start, start + CHUNK);
+    chunk.forEach(r => {
+      const amount = parseFloat(get(r,'amount')) || 0;
+      if(amount <= 0) { skipped++; return; }
+
+      const authStatusRaw = get(r,'authorization_status').toLowerCase();
+      const isAuthorized  = authStatusRaw === '' ? true : AUTH_OK.has(authStatusRaw);
+
+      txns.push({
+        transaction_id:    get(r,'transaction_id') || `TXN-${txns.length+1}`,
+        date:              get(r,'date'),
+        amount,
+        currency:          get(r,'currency') || 'USD',
+        card_type:         get(r,'card_type') || get(r,'card_brand') || 'Unknown',
+        card_brand:        get(r,'card_brand') || '',
+        network:           get(r,'network') || 'Unknown',
+        gateway:           get(r,'gateway') || 'Unknown',
+        acquirer:          get(r,'acquirer') || '',
+        country:           get(r,'country') || 'US',
+        cross_border:      getBool(r,'cross_border'),
+        fx:                getBool(r,'fx'),
+        authorization_status: isAuthorized ? 'approved' : (authStatusRaw || 'declined'),
+        authorized:        isAuthorized,
+        decline_reason:    isAuthorized ? '' : (get(r,'decline_reason') || 'Declined'),
+        refund:            getBool(r,'refund'),
+        chargeback:        getBool(r,'chargeback'),
+        fee_paid:          parseFloat(get(r,'fee_paid')) || null,
+        merchant_category: get(r,'merchant_category') || 'General',
+        payment_method:    get(r,'payment_method') || '',
+        customer_segment:  get(r,'customer_segment') || '',
+        auth_latency_ms:   parseFloat(get(r,'auth_latency_ms')) || null,
+        settlement_days:   parseFloat(get(r,'settlement_days')) || null,
+      });
+    });
+
+    // Yield to browser between chunks
+    const pct = Math.min(90, Math.round((start + CHUNK) / rows.length * 80));
+    document.getElementById('parseProg').style.width = pct + '%';
+    document.getElementById('parseDetail').textContent = `Processed ${Math.min(start+CHUNK, rows.length).toLocaleString()} of ${rows.length.toLocaleString()} rows…`;
+    await sleep(0);
+  }
+
+  document.getElementById('parseStatusText').textContent = 'Computing analytics...';
+  document.getElementById('parseProg').style.width = '92%';
+  await sleep(0);
+
+  state.transactions = txns;
+  computeTransactions();
+  buildSummaries();
+  renderOverview();
+  renderAnalysis();
+
+  document.getElementById('parseProg').style.width = '100%';
+  document.getElementById('parseStatus').style.display = 'none';
+
+  state.analyzed = true;
+  const vol = state.summaries.totalVolume;
+  const volStr = vol >= 1e6 ? '$'+(vol/1e6).toFixed(2)+'M' : '$'+(vol/1e3).toFixed(0)+'K';
+  document.getElementById('statusPill').textContent = `${txns.length.toLocaleString()} txns · ${volStr}`;
+  if(skipped) showToast(`✓ ${txns.length.toLocaleString()} rows analyzed (${skipped} skipped — zero amount)`);
+  else        showToast(`✓ ${txns.length.toLocaleString()} transactions analyzed`);
+
+  setTimeout(() => switchTab('overview'), 400);
+}
+
+// ═══════════════════════════════════════
+// FEE ENGINE (DETERMINISTIC)
+// ═══════════════════════════════════════
+function getInterchangeRate(cardType) {
+  const ct = cardType.toLowerCase();
+  const row = fees.interchange.find(r => ct.includes(r.type.toLowerCase()) || r.type.toLowerCase().includes(ct));
+  return row ? row.rate / 100 : 0.015;
+}
+
+function getNetworkFee(network, amount) {
+  const n = network.toLowerCase();
+  const row = fees.network.find(r => n.includes(r.network.toLowerCase()) || r.network.toLowerCase().includes(n));
+  if(row) return amount * (row.pct/100) + row.fixed;
+  return amount * 0.0013 + 0.02;
+}
+
+function getGatewayFee(gateway, amount) {
+  const g = gateway.toLowerCase();
+  const row = fees.gateway.find(r => g.includes(r.gateway.toLowerCase()) || r.gateway.toLowerCase().includes(g));
+  if(row) return amount * (row.pct/100) + row.fixed;
+  return amount * 0.003 + parseFloat(document.getElementById('defaultFixed').value || 0.10);
+}
+
+function computeTransactions() {
+  const cbFee = parseFloat(document.getElementById('chargebackFee').value || 25);
+  const refundFee = parseFloat(document.getElementById('refundFee').value || 0.50);
+  const xbPct = parseFloat(document.getElementById('crossBorderFee').value || 0.50) / 100;
+  const fxPct = parseFloat(document.getElementById('fxFee').value || 1.00) / 100;
+  const invCost = parseFloat(document.getElementById('investigationCost').value || 15);
+
+  state.computed = state.transactions.map(t => {
+    const amount = t.amount;
+    const interchangeFee = amount * getInterchangeRate(t.card_type);
+    const networkFee = getNetworkFee(t.network, amount);
+    const gatewayFee = getGatewayFee(t.gateway, amount);
+    const xbFee = t.cross_border ? amount * xbPct : 0;
+    const fxFee = t.fx ? amount * fxPct : 0;
+    const processingFee = interchangeFee + networkFee + gatewayFee + xbFee + fxFee;
+    const actualFee = t.fee_paid !== null ? t.fee_paid : processingFee;
+
+    let refundLoss = 0, chargebackLoss = 0;
+    if(t.refund) refundLoss = processingFee + refundFee;
+    if(t.chargeback) chargebackLoss = amount + processingFee + cbFee + invCost;
+
+    const totalCost = actualFee + refundLoss + chargebackLoss;
+    const effPct = amount > 0 ? (totalCost / amount) * 100 : 0;
+
+    return {
+      ...t,
+      interchangeFee, networkFee, gatewayFee, xbFee, fxFee,
+      processingFee, actualFee, refundLoss, chargebackLoss, totalCost, effPct
+    };
+  });
+}
+
+// ═══════════════════════════════════════
+// SUMMARIES — extended with auth, decline, AOV, gateway perf
+// ═══════════════════════════════════════
+function buildSummaries() {
+  const c = state.computed;
+  const sum = (arr, f) => arr.reduce((a,x) => a + (x[f]||0), 0);
+
+  const totalVolume  = sum(c, 'amount');
+  const totalFees    = sum(c, 'actualFee');
+  const totalRefunds = sum(c, 'refundLoss');
+  const totalCB      = sum(c, 'chargebackLoss');
+  const totalCost    = sum(c, 'totalCost');
+  const effPct       = totalVolume > 0 ? (totalFees / totalVolume) * 100 : 0;
+
+  // Auth metrics — if no auth_status data assume all approved
+  const hasAuthData  = c.some(t => t.authorization_status && t.authorization_status !== 'approved');
+  const approved     = c.filter(t => t.authorized !== false);
+  const declined     = c.filter(t => t.authorized === false);
+  const authRate     = c.length > 0 ? (approved.length / c.length * 100) : 100;
+  const declineRate  = c.length > 0 ? (declined.length / c.length * 100) : 0;
+  const aov          = approved.length > 0 ? sum(approved,'amount') / approved.length : (totalVolume/c.length||0);
+
+  // Decline reason breakdown
+  const declineByReason = {};
+  declined.forEach(t => {
+    const r = t.decline_reason || 'Unknown';
+    declineByReason[r] = (declineByReason[r] || 0) + 1;
+  });
+  const declineReasons = Object.entries(declineByReason)
+    .sort((a,b) => b[1]-a[1])
+    .map(([reason, count]) => ({ reason, count, pct: declined.length > 0 ? count/declined.length*100 : 0 }));
+
+  // Standard groupBy
+  const groupBy = (field) => {
+    const g = {};
+    c.forEach(t => {
+      const k = t[field] || 'Unknown';
+      if(!g[k]) g[k] = {volume:0,fees:0,refunds:0,cbs:0,count:0,xb:0,approved:0,declined:0,latencySum:0,latencyCount:0,settleDaysSum:0,settleDaysCount:0};
+      g[k].volume += t.amount;
+      g[k].fees   += t.actualFee;
+      g[k].refunds+= t.refundLoss;
+      g[k].cbs    += t.chargebackLoss;
+      g[k].count  ++;
+      if(t.cross_border) g[k].xb++;
+      if(t.authorized === false) g[k].declined++;
+      else g[k].approved++;
+      if(t.auth_latency_ms) { g[k].latencySum += t.auth_latency_ms; g[k].latencyCount++; }
+      if(t.settlement_days) { g[k].settleDaysSum += t.settlement_days; g[k].settleDaysCount++; }
+    });
+    return Object.entries(g).map(([k,v]) => ({
+      key:k, ...v,
+      total:   v.fees + v.refunds + v.cbs,
+      effPct:  v.volume > 0 ? (v.fees/v.volume)*100 : 0,
+      authRate: (v.approved+v.declined) > 0 ? v.approved/(v.approved+v.declined)*100 : 100,
+      refundRate: v.count > 0 ? (c.filter(t=>(t[field]||'Unknown')===k&&t.refund).length / v.count * 100) : 0,
+      cbRate:   v.count > 0 ? (c.filter(t=>(t[field]||'Unknown')===k&&t.chargeback).length / v.count * 100) : 0,
+      avgLatency:     v.latencyCount > 0 ? v.latencySum / v.latencyCount : null,
+      avgSettleDays:  v.settleDaysCount > 0 ? v.settleDaysSum / v.settleDaysCount : null,
+    })).sort((a,b) => b.total - a.total);
+  };
+
+  // Payment method mix
+  const payMix = {};
+  c.forEach(t => {
+    const k = t.payment_method || 'Unknown';
+    payMix[k] = (payMix[k]||0) + 1;
+  });
+  const payMixArr = Object.entries(payMix).sort((a,b)=>b[1]-a[1])
+    .map(([method,count])=>({method,count,pct:c.length>0?count/c.length*100:0}));
+
+  state.summaries = {
+    totalVolume, totalFees, totalRefunds, totalCB, totalCost, effPct,
+    txnCount:      c.length,
+    approvedCount: approved.length,
+    declinedCount: declined.length,
+    authRate, declineRate, aov, hasAuthData,
+    refundCount:   c.filter(t=>t.refund).length,
+    cbCount:       c.filter(t=>t.chargeback).length,
+    declineReasons,
+    byCard:        groupBy('card_type'),
+    byGateway:     groupBy('gateway'),
+    byNetwork:     groupBy('network'),
+    byCountry:     groupBy('country'),
+    byCategory:    groupBy('merchant_category'),
+    byPayMethod:   groupBy('payment_method'),
+    bySegment:     groupBy('customer_segment'),
+    payMix:        payMixArr,
+    interchangeTotal: sum(c,'interchangeFee'),
+    networkTotal:     sum(c,'networkFee'),
+    gatewayTotal:     sum(c,'gatewayFee'),
+    xbTotal:          sum(c,'xbFee'),
+    fxTotal:          sum(c,'fxFee'),
+  };
+}
+
+// ═══════════════════════════════════════
+// RENDER OVERVIEW
+// ═══════════════════════════════════════
+function renderOverview() {
+  const s = state.summaries;
+  const fmt = (n) => '$' + n.toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:2});
+  const fmtK = (n) => n >= 1000000 ? '$'+(n/1000000).toFixed(2)+'M' : n >= 1000 ? '$'+(n/1000).toFixed(1)+'K' : fmt(n);
+
+  document.getElementById('kpi-volume').textContent = fmtK(s.totalVolume);
+  document.getElementById('kpi-volume-sub').textContent = `${s.txnCount} transactions`;
+  document.getElementById('kpi-fees').textContent = fmtK(s.totalFees);
+  document.getElementById('kpi-fees-sub').textContent = `Interchange + network + gateway`;
+  document.getElementById('kpi-eff').textContent = s.effPct.toFixed(2) + '%';
+  document.getElementById('kpi-refunds').textContent = fmtK(s.totalRefunds);
+  document.getElementById('kpi-refunds-sub').textContent = `${s.refundCount} refunded transactions`;
+  document.getElementById('kpi-chargebacks').textContent = fmtK(s.totalCB);
+  document.getElementById('kpi-chargebacks-sub').textContent = `${s.cbCount} chargebacks`;
+  document.getElementById('kpi-total-cost').textContent = fmtK(s.totalCost);
+  document.getElementById('kpi-txns').textContent = s.txnCount.toLocaleString();
+  document.getElementById('kpi-txns-sub').textContent = 'Successfully processed';
+  document.getElementById('kpi-top-driver').textContent = s.byCard[0]?.key || '—';
+
+  // NEW — auth rate, AOV, decline rate
+  document.getElementById('kpi-auth-rate').textContent  = s.authRate.toFixed(1) + '%';
+  document.getElementById('kpi-auth-sub').textContent   = `${s.approvedCount.toLocaleString()} approved of ${s.txnCount.toLocaleString()}`;
+  document.getElementById('kpi-aov').textContent        = fmtK(s.aov);
+  document.getElementById('kpi-aov-sub').textContent    = 'Per successful transaction';
+  document.getElementById('kpi-decline-rate').textContent = s.declineRate.toFixed(2) + '%';
+  document.getElementById('kpi-decline-sub').textContent  = `${s.declinedCount.toLocaleString()} declined transactions`;
+
+  // Decline reasons panel (overview)
+  const maxDR = s.declineReasons[0]?.count || 1;
+  document.getElementById('overview-decline-reasons').innerHTML = s.declineReasons.length
+    ? s.declineReasons.slice(0,6).map(d => `
+        <div class="bar-row">
+          <div class="bar-label">${d.reason}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${(d.count/maxDR*100).toFixed(1)}%;background:#ef4444"></div></div>
+          <div class="bar-value">${d.pct.toFixed(1)}%</div>
+        </div>`).join('')
+    : '<div class="empty-state" style="padding:20px"><div class="empty-text">No decline data (all transactions approved)</div></div>';
+
+  // Gateway auth rate comparison (overview)
+  const gwAuth = [...s.byGateway].sort((a,b)=>b.authRate-a.authRate);
+  document.getElementById('overview-gw-auth').innerHTML = gwAuth.slice(0,5).map(g => `
+    <div class="bar-row">
+      <div class="bar-label">${g.key}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${g.authRate.toFixed(1)}%;background:${g.authRate>=95?'var(--green)':g.authRate>=90?'var(--yellow)':'var(--red)'}"></div></div>
+      <div class="bar-value">${g.authRate.toFixed(1)}%</div>
+    </div>`).join('');
+
+  // Payment method mix (overview)
+  const maxPM = s.payMix[0]?.count || 1;
+  document.getElementById('overview-pay-mix').innerHTML = s.payMix.slice(0,6).map(p => `
+    <div class="bar-row">
+      <div class="bar-label">${p.method||'Unknown'}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(p.count/maxPM*100).toFixed(1)}%;background:#8b5cf6"></div></div>
+      <div class="bar-value">${p.pct.toFixed(1)}%</div>
+    </div>`).join('');
+
+  // Fee breakdown bars
+  const maxFee = Math.max(s.interchangeTotal, s.networkTotal, s.gatewayTotal, s.xbTotal, s.fxTotal);
+  const breakdown = [
+    {label:'Interchange', val:s.interchangeTotal, color:'#3b82f6'},
+    {label:'Gateway', val:s.gatewayTotal, color:'#8b5cf6'},
+    {label:'Network', val:s.networkTotal, color:'#06b6d4'},
+    {label:'Cross-Border', val:s.xbTotal, color:'#f59e0b'},
+    {label:'FX', val:s.fxTotal, color:'#ef4444'},
+  ];
+  document.getElementById('overview-fee-breakdown').innerHTML = breakdown.map(b => `
+    <div class="bar-row">
+      <div class="bar-label">${b.label}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${maxFee>0?(b.val/maxFee*100):0}%;background:${b.color}"></div></div>
+      <div class="bar-value">${fmtK(b.val)}</div>
+    </div>`).join('');
+
+  // Insights
+  const insights = generateInsights(s);
+  document.getElementById('overview-insights').innerHTML = insights.map(i => `
+    <div class="insight-row"><div class="insight-icon">${i.icon}</div><div class="insight-text">${i.text}</div></div>`).join('');
+
+  // By gateway bars
+  const maxGw = s.byGateway[0]?.total || 1;
+  document.getElementById('gw-count').textContent = s.byGateway.length + ' gateways';
+  document.getElementById('overview-by-gw').innerHTML = s.byGateway.slice(0,6).map(g => `
+    <div class="bar-row">
+      <div class="bar-label">${g.key}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(g.total/maxGw*100).toFixed(1)}%;background:#8b5cf6"></div></div>
+      <div class="bar-value">${fmtK(g.total)}</div>
+    </div>`).join('');
+
+  // By card type
+  const maxCard = s.byCard[0]?.total || 1;
+  document.getElementById('ct-count').textContent = s.byCard.length + ' types';
+  document.getElementById('overview-by-card').innerHTML = s.byCard.slice(0,6).map(c => `
+    <div class="bar-row">
+      <div class="bar-label">${c.key}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(c.total/maxCard*100).toFixed(1)}%;background:#3b82f6"></div></div>
+      <div class="bar-value">${fmtK(c.total)}</div>
+    </div>`).join('');
+
+  // By country
+  const maxCo = s.byCountry[0]?.total || 1;
+  document.getElementById('co-count').textContent = s.byCountry.length + ' countries';
+  document.getElementById('overview-by-country').innerHTML = s.byCountry.slice(0,6).map(c => `
+    <div class="bar-row">
+      <div class="bar-label">${c.key}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(c.total/maxCo*100).toFixed(1)}%;background:#06b6d4"></div></div>
+      <div class="bar-value">${fmtK(c.total)}</div>
+    </div>`).join('');
+}
+
+function generateInsights(s) {
+  const insights = [];
+  const fmt = (n) => '$'+(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  if(s.byCard[0]) {
+    const top = s.byCard[0];
+    insights.push({icon:'💳', text:`<strong>${top.key}</strong> is your most expensive card type at <strong>${fmt(top.total)}</strong> total cost (${top.effPct.toFixed(2)}% effective rate).`});
+  }
+  if(s.byGateway[0]) {
+    const top = s.byGateway[0];
+    insights.push({icon:'⚙', text:`<strong>${top.key}</strong> is your highest-cost gateway at <strong>${fmt(top.fees)}</strong> in processing fees.`});
+  }
+  if(s.totalRefunds > 0) {
+    insights.push({icon:'↩', text:`Refunds are costing you <strong>${fmt(s.totalRefunds)}</strong> — original processing fees are not recovered on refunded transactions.`});
+  }
+  if(s.totalCB > 0) {
+    insights.push({icon:'🛡', text:`Chargebacks total <strong>${fmt(s.totalCB)}</strong> including transaction loss, chargeback fees, and investigation costs.`});
+  }
+  if(s.interchangeTotal > s.gatewayTotal) {
+    insights.push({icon:'📊', text:`Interchange (<strong>${fmt(s.interchangeTotal)}</strong>) is your largest fee component — consider shifting volume to lower-interchange card types.`});
+  }
+  if(s.xbTotal > 0) {
+    insights.push({icon:'🌍', text:`Cross-border fees add <strong>${fmt(s.xbTotal)}</strong> to your costs. Local acquiring for high-volume markets could reduce this.`});
+  }
+
+  return insights.slice(0, 5);
+}
+
+// ═══════════════════════════════════════
+// RENDER ANALYSIS
+// ═══════════════════════════════════════
+function renderAnalysis() {
+  const s = state.summaries;
+  document.getElementById('analysisEmpty').style.display = 'none';
+  document.getElementById('analysisContent').style.display = 'block';
+
+  const fmt = (n) => '$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  // Card table
+  renderSortedTable('card');
+  renderSortedTable('gw');
+  renderSortedTable('country');
+
+  // RC table
+  const refunds = state.computed.filter(t=>t.refund);
+  const cbs = state.computed.filter(t=>t.chargeback);
+  document.getElementById('rcTableBody').innerHTML = `
+    <tr>
+      <td>Refunds</td>
+      <td class="mono">${s.refundCount}</td>
+      <td class="mono">${fmt(refunds.reduce((a,t)=>a+t.amount,0))}</td>
+      <td class="mono">${fmt(s.totalRefunds)}</td>
+      <td class="mono">${s.txnCount>0?(s.refundCount/s.txnCount*100).toFixed(2):0}%</td>
+    </tr>
+    <tr>
+      <td>Chargebacks</td>
+      <td class="mono">${s.cbCount}</td>
+      <td class="mono">${fmt(cbs.reduce((a,t)=>a+t.amount,0))}</td>
+      <td class="mono">${fmt(s.totalCB)}</td>
+      <td class="mono">${s.txnCount>0?(s.cbCount/s.txnCount*100).toFixed(2):0}%</td>
+    </tr>
+    <tr>
+      <td>Declined</td>
+      <td class="mono">${s.declinedCount}</td>
+      <td class="mono">—</td>
+      <td class="mono">—</td>
+      <td class="mono">${s.declineRate.toFixed(2)}%</td>
+    </tr>`;
+
+  // Gateway comparison table
+  const gwComp = [...s.byGateway];
+  document.getElementById('gwCompareBody').innerHTML = gwComp.map(g => `
+    <tr>
+      <td><strong>${g.key}</strong></td>
+      <td class="mono">${g.count.toLocaleString()}</td>
+      <td class="mono">${fmt(g.volume)}</td>
+      <td class="mono" style="color:${g.effPct>3?'var(--red)':g.effPct>2?'var(--yellow)':'var(--green)'}">${g.effPct.toFixed(3)}%</td>
+      <td class="mono" style="color:${g.authRate>=95?'var(--green)':g.authRate>=90?'var(--yellow)':'var(--red)'}">${g.authRate.toFixed(1)}%</td>
+      <td class="mono">${g.refundRate.toFixed(2)}%</td>
+      <td class="mono">${g.cbRate.toFixed(3)}%</td>
+      <td class="mono">${g.avgLatency ? Math.round(g.avgLatency)+'ms' : '—'}</td>
+      <td class="mono">${g.avgSettleDays ? g.avgSettleDays.toFixed(1)+'d' : '—'}</td>
+    </tr>`).join('');
+
+  // Decline reasons in analysis tab
+  const maxDR = s.declineReasons[0]?.count || 1;
+  document.getElementById('analysis-decline-reasons').innerHTML = s.declineReasons.length
+    ? s.declineReasons.slice(0,8).map(d=>`
+        <div class="bar-row">
+          <div class="bar-label">${d.reason}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${(d.count/maxDR*100).toFixed(1)}%;background:#ef4444"></div></div>
+          <div class="bar-value">${d.count} (${d.pct.toFixed(1)}%)</div>
+        </div>`).join('')
+    : '<div class="empty-state" style="padding:20px"><div class="empty-text">No decline data — all transactions approved</div></div>';
+
+  // Category table
+  const catBody = document.getElementById('catTableBody');
+  if(catBody) {
+    catBody.innerHTML = s.byCategory.slice(0,10).map(r=>`
+      <tr>
+        <td>${r.key}</td>
+        <td class="mono">${fmt(r.volume)}</td>
+        <td class="mono">${fmt(r.fees)}</td>
+        <td class="mono" style="color:${r.effPct>3?'var(--red)':r.effPct>2?'var(--yellow)':'var(--green)'}">${r.effPct.toFixed(2)}%</td>
+        <td class="mono">${r.count}</td>
+      </tr>`).join('');
+  }
+
+  renderCharts(s);
+}
+
+function sortTable(tableKey, col) {
+  const ss = state.sortState[tableKey];
+  if(ss.col === col) ss.dir *= -1; // toggle
+  else { ss.col = col; ss.dir = col === 'key' ? 1 : -1; }
+  renderSortedTable(tableKey);
+}
+
+function renderSortedTable(tableKey) {
+  const s    = state.summaries;
+  const ss   = state.sortState[tableKey];
+  const fmt  = n => '$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  const dataMap = { card:'byCard', gw:'byGateway', country:'byCountry' };
+  const bodyMap = { card:'cardTableBody', gw:'gwTableBody', country:'countryTableBody' };
+
+  let rows = [...(s[dataMap[tableKey]] || [])];
+
+  // Sort
+  rows.sort((a,b) => {
+    const va = a[ss.col], vb = b[ss.col];
+    if(typeof va === 'string') return ss.dir * va.localeCompare(vb);
+    return ss.dir * (va - vb);
+  });
+
+  const cols = tableKey === 'country' ? ['key','volume','fees','effPct','xb'] : ['key','volume','fees','effPct','count'];
+  cols.forEach(c => {
+    const el = document.getElementById(`sort-${tableKey}-${c}`);
+    if(el) el.textContent = ss.col === c ? (ss.dir === 1 ? '▲' : '▼') : '⇅';
+  });
+
+  // Render rows
+  document.getElementById(bodyMap[tableKey]).innerHTML = rows.slice(0, 12).map(r => `
+    <tr>
+      <td>${r.key}</td>
+      <td class="mono">${fmt(r.volume)}</td>
+      <td class="mono">${fmt(r.fees)}</td>
+      <td class="mono" style="color:${r.effPct>3?'var(--red)':r.effPct>2?'var(--yellow)':'var(--green)'}">${r.effPct.toFixed(2)}%</td>
+      <td class="mono">${tableKey==='country' ? (r.xb > 0 ? r.xb + ' cross-border' : r.count + ' domestic') : r.count}</td>
+    </tr>`).join('');
+}
+
+function renderCharts(s) {
+  const colors = ['#3b82f6','#8b5cf6','#06b6d4','#10b981','#f59e0b','#ef4444','#ec4899','#84cc16'];
+
+  const mkChart = (id, labels, data, label) => {
+    if(charts[id]) charts[id].destroy();
+    const ctx = document.getElementById(id);
+    if(!ctx) return;
+    charts[id] = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets: [{ data, backgroundColor: colors, borderWidth:0 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position:'bottom', labels: { color:'#8a9bba', font:{size:10}, boxWidth:10, padding:8 } }
+        },
+        cutout: '65%'
+      }
+    });
+  };
+
+  mkChart('cardChart', s.byCard.slice(0,6).map(r=>r.key), s.byCard.slice(0,6).map(r=>r.fees), 'Fees');
+  mkChart('gwChart', s.byGateway.slice(0,6).map(r=>r.key), s.byGateway.slice(0,6).map(r=>r.fees), 'Fees');
+  mkChart('netChart', s.byNetwork.slice(0,5).map(r=>r.key), s.byNetwork.slice(0,5).map(r=>r.fees), 'Fees');
+}
+
+// ═══════════════════════════════════════
+// SIMULATOR
+// ═══════════════════════════════════════
+function runSimulation(type) {
+  if(!state.analyzed) return showToast('Upload and analyze data first');
+  const s = state.summaries;
+  const fmt = (n) => '$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  let results = [];
+
+  if(type === 'cardmix') {
+    const creditDebitShift = parseFloat(document.getElementById('sim-credit-debit').value)/100;
+    const achShift = parseFloat(document.getElementById('sim-to-ach').value)/100;
+    const creditTxns = state.computed.filter(t=>t.card_type.toLowerCase().includes('credit'));
+    const totalCredit = creditTxns.reduce((a,t)=>a+t.amount,0);
+    const avgCreditRate = getInterchangeRate('Visa Credit');
+    const avgDebitRate = getInterchangeRate('Visa Debit');
+    const achRate = getInterchangeRate('ACH');
+    const debitSaving = totalCredit * creditDebitShift * (avgCreditRate - avgDebitRate);
+    const achSaving = totalCredit * achShift * (avgCreditRate - achRate);
+    const totalSaving = debitSaving + achSaving;
+    const newFees = s.totalFees - totalSaving;
+    results = [
+      {label:'Total Fees', base:s.totalFees, scen:newFees},
+      {label:'Effective Fee %', base:s.effPct, scen:s.totalVolume>0?(newFees/s.totalVolume*100):0, isPct:true},
+      {label:'Estimated Savings', base:0, scen:totalSaving, isSaving:true},
+      {label:'Reduction', base:0, scen:s.totalFees>0?totalSaving/s.totalFees*100:0, isPct:true, isSaving:true},
+    ];
+
+  } else if(type === 'gateway') {
+    const fromGw = document.getElementById('sim-gw-from').value;
+    const toGw   = document.getElementById('sim-gw-to').value;
+    const pct    = parseFloat(document.getElementById('sim-gw-pct').value) / 100;
+
+    if(fromGw === toGw) {
+      showToast('Source and destination gateway are the same — choose different gateways');
+      return;
+    }
+
+    // Get actual transactions on the source gateway
+    const fromTxns = state.computed.filter(t => t.gateway === fromGw);
+    const movedTxns = fromTxns.slice(0, Math.round(fromTxns.length * pct));
+    const movedVol  = movedTxns.reduce((a,t) => a + t.amount, 0);
+    const movedCount = movedTxns.length;
+
+    // Look up gateway rate configs
+    const fromRate = fees.gateway.find(g => g.gateway === fromGw);
+    const toRate   = fees.gateway.find(g => g.gateway === toGw);
+
+    const fPct   = fromRate ? fromRate.pct   / 100 : 0.003;
+    const fFixed = fromRate ? fromRate.fixed        : 0.25;
+    const tPct   = toRate   ? toRate.pct     / 100 : 0.003;
+    const tFixed = toRate   ? toRate.fixed          : 0.20;
+
+    // Recompute gateway portion of each moved transaction under new gateway
+    let baseGwCost = 0, newGwCost = 0;
+    movedTxns.forEach(t => {
+      baseGwCost += t.amount * fPct + fFixed;
+      newGwCost  += t.amount * tPct + tFixed;
+    });
+
+    const saving   = baseGwCost - newGwCost;
+    const newTotal = s.totalFees - saving;
+
+    if(movedCount === 0) {
+      showToast(`No transactions found for gateway: ${fromGw}`);
+      return;
+    }
+
+    results = [
+      { label:'Total Fees',         base:s.totalFees, scen:newTotal },
+      { label:'Effective Fee %',    base:s.effPct,    scen:s.totalVolume>0?(newTotal/s.totalVolume*100):0, isPct:true },
+      { label:'Gateway Saving',     base:0, scen:Math.max(0,saving), isSaving:true },
+      { label:'Transactions Moved', base:0, scen:movedCount, isSaving:true, isCount:true },
+      { label:'Volume Rerouted',    base:0, scen:movedVol, isSaving:true },
+    ];
+
+  } else if(type === 'refund') {
+    const reduce = parseFloat(document.getElementById('sim-refund-reduce').value)/100;
+    const saving = s.totalRefunds * reduce;
+    results = [
+      {label:'Refund Losses', base:s.totalRefunds, scen:s.totalRefunds*(1-reduce)},
+      {label:'Total Cost', base:s.totalCost, scen:s.totalCost-saving},
+      {label:'Estimated Savings', base:0, scen:saving, isSaving:true},
+    ];
+
+  } else if(type === 'chargeback') {
+    const reduce = parseFloat(document.getElementById('sim-cb-reduce').value)/100;
+    const saving = s.totalCB * reduce;
+    results = [
+      {label:'Chargeback Losses', base:s.totalCB, scen:s.totalCB*(1-reduce)},
+      {label:'Total Cost', base:s.totalCost, scen:s.totalCost-saving},
+      {label:'Estimated Savings', base:0, scen:saving, isSaving:true},
+    ];
+  }
+
+  const container = document.getElementById('simResults');
+  const body = document.getElementById('simResultsBody');
+  body.innerHTML = results.map(r => {
+    const delta = r.scen - r.base;
+    const isPos = r.isSaving ? delta > 0 : delta < 0;
+    const fmtVal = (v) => r.isCount ? Math.round(v).toLocaleString() : r.isPct ? v.toFixed(3)+'%' : fmt(v);
+    const deltaStr = r.isCount ? Math.round(Math.abs(delta)).toLocaleString() : r.isPct ? Math.abs(delta).toFixed(3)+'%' : fmt(Math.abs(delta));
+    return `<div class="compare-row">
+      <div class="compare-label">${r.label}</div>
+      <div class="compare-val mono">${r.base>0?fmtVal(r.base):'—'}</div>
+      <div class="compare-val mono">${fmtVal(r.scen)}</div>
+      <div class="compare-delta ${isPos?'pos':'neg'}">${r.isSaving&&delta>0?'▲ +':'▼ '}${deltaStr}</div>
+    </div>`;
+  }).join('');
+
+  container.style.display = 'block';
+  showToast('Simulation complete ✓');
+}
+
+// ═══════════════════════════════════════
+// LLM CONFIGURATION
+// ═══════════════════════════════════════
+let llmConfig = { provider: 'none', apiKey: '', model: '', active: false };
+
+const LLM_MODELS = {
+  anthropic: [
+    { v:'claude-sonnet-4-5', l:'Claude Sonnet 4.5 (Recommended)' },
+    { v:'claude-opus-4-5',   l:'Claude Opus 4.5 (Most capable)' },
+    { v:'claude-haiku-4-5',  l:'Claude Haiku 4.5 (Fastest)' },
+  ],
+  openai: [
+    { v:'gpt-4o',          l:'GPT-4o (Recommended)' },
+    { v:'gpt-4o-mini',     l:'GPT-4o Mini (Fast)' },
+    { v:'gpt-4-turbo',     l:'GPT-4 Turbo' },
+  ],
+  gemini: [
+    { v:'gemini-1.5-pro',   l:'Gemini 1.5 Pro (Recommended)' },
+    { v:'gemini-1.5-flash', l:'Gemini 1.5 Flash (Fast)' },
+  ],
+};
+
+function updateLLMProvider() {
+  const p = document.getElementById('llmProvider').value;
+  const modelSel = document.getElementById('llmModel');
+  const models = LLM_MODELS[p] || [];
+  modelSel.innerHTML = models.length
+    ? models.map(m => `<option value="${m.v}">${m.l}</option>`).join('')
+    : '<option value="">— select provider first —</option>';
+}
+
+function activateLLM() {
+  const p   = document.getElementById('llmProvider').value;
+  const key = document.getElementById('llmApiKey').value.trim();
+  const mdl = document.getElementById('llmModel').value;
+
+  if(p === 'none') {
+    llmConfig = { provider:'none', apiKey:'', model:'', active:false };
+    setLLMBadge(false);
+    showToast('Switched to Local Mode');
+    return;
+  }
+  if(!key) return showToast('Please paste your API key');
+  if(!mdl) return showToast('Please select a model');
+
+  llmConfig = { provider:p, apiKey:key, model:mdl, active:true };
+  setLLMBadge(true, p, mdl);
+  showToast(`✓ ${p.charAt(0).toUpperCase()+p.slice(1)} connected — ${mdl}`);
+}
+
+function setLLMBadge(active, provider='', model='') {
+  const badge1 = document.getElementById('llmStatusBadge');
+  const badge2 = document.getElementById('agentLLMBadge');
+  const label = active ? `● ${provider.charAt(0).toUpperCase()+provider.slice(1)} (${model.split('-').slice(-1)[0]})` : '● Local Mode';
+  const cls   = active ? 'badge badge-green' : 'badge badge-yellow';
+  if(badge1) { badge1.className = cls; badge1.textContent = label; }
+  if(badge2) { badge2.className = cls; badge2.textContent = active ? `🤖 ${label}` : '⚡ Local Mode'; }
+}
+
+// Build a compact data summary to pass as LLM context (keeps tokens manageable)
+function buildDataContext() {
+  if(!state.analyzed) return 'No transaction data loaded yet.';
+  const s = state.summaries;
+  const fmt = n => '$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const pct = (n,d) => d>0 ? (n/d*100).toFixed(2)+'%' : '0%';
+
+  return `PAYMENT INTELLIGENCE SUMMARY (${s.txnCount.toLocaleString()} transactions, Full-Year 2025)
+
+VOLUME & CONVERSION:
+- Total GMV: ${fmt(s.totalVolume)} across ${s.txnCount.toLocaleString()} transactions
+- Successful Payments: ${s.approvedCount.toLocaleString()} | Declined: ${s.declinedCount.toLocaleString()}
+- Authorization Rate: ${s.authRate.toFixed(2)}% | Decline Rate: ${s.declineRate.toFixed(2)}%
+- Average Order Value (AOV): ${fmt(s.aov)}
+
+COST OF PAYMENTS:
+- Total Processing Fees: ${fmt(s.totalFees)} (${pct(s.totalFees,s.totalVolume)} effective rate)
+- Interchange: ${fmt(s.interchangeTotal)} | Network: ${fmt(s.networkTotal)} | Gateway: ${fmt(s.gatewayTotal)}
+- Cross-Border Fees: ${fmt(s.xbTotal)} | FX Fees: ${fmt(s.fxTotal)}
+- Refund Losses: ${fmt(s.totalRefunds)} (${s.refundCount} txns, ${pct(s.refundCount,s.txnCount)} rate)
+- Chargeback Losses: ${fmt(s.totalCB)} (${s.cbCount} disputes, ${pct(s.cbCount,s.txnCount)} rate)
+- Total Cost of Payments: ${fmt(s.totalCost)} (${pct(s.totalCost,s.totalVolume)} of GMV)
+
+TOP DECLINE REASONS:
+${s.declineReasons.slice(0,5).map((d,i)=>`${i+1}. ${d.reason}: ${d.count} declines (${d.pct.toFixed(1)}%)`).join('\n')||'No decline data available'}
+
+GATEWAY PERFORMANCE:
+${s.byGateway.slice(0,5).map((g,i)=>`${i+1}. ${g.key}: ${fmt(g.fees)} fees | ${g.effPct.toFixed(3)}% eff. | Auth: ${g.authRate.toFixed(1)}% | Refund: ${g.refundRate.toFixed(2)}% | CB: ${g.cbRate.toFixed(3)}% | ${g.count} txns`).join('\n')}
+
+TOP CARD TYPES BY COST:
+${s.byCard.slice(0,5).map((r,i)=>`${i+1}. ${r.key}: ${fmt(r.fees)} fees | ${r.effPct.toFixed(2)}% eff. | ${r.count} txns`).join('\n')}
+
+TOP COUNTRIES BY COST:
+${s.byCountry.slice(0,5).map((r,i)=>`${i+1}. ${r.key}: ${fmt(r.fees)} fees | ${r.effPct.toFixed(2)}% eff. | ${r.xb} cross-border`).join('\n')}
+
+TOP CATEGORIES:
+${s.byCategory.slice(0,4).map((r,i)=>`${i+1}. ${r.key}: ${fmt(r.volume)} vol | ${r.effPct.toFixed(2)}% eff. rate`).join('\n')}
+
+PAYMENT METHOD MIX:
+${s.payMix.slice(0,5).map(p=>`${p.method}: ${p.pct.toFixed(1)}%`).join(' | ')}
+
+CONFIGURED FEE ASSUMPTIONS:
+- Cross-Border: ${document.getElementById('crossBorderFee').value}% | FX: ${document.getElementById('fxFee').value}%
+- Chargeback Fee: $${document.getElementById('chargebackFee').value} + $${document.getElementById('investigationCost').value} investigation
+- Refund Fee: $${document.getElementById('refundFee').value}`;
+}
+
+// Call LLM API
+async function callLLM(systemPrompt, userMessage) {
+  const { provider, apiKey, model } = llmConfig;
+
+  if(provider === 'anthropic') {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'x-api-key':apiKey, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true' },
+      body: JSON.stringify({ model, max_tokens:1024, system:systemPrompt, messages:[{role:'user',content:userMessage}] })
+    });
+    const d = await res.json();
+    if(d.error) throw new Error(d.error.message);
+    return d.content[0].text;
+
+  } else if(provider === 'openai') {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+apiKey },
+      body: JSON.stringify({ model, max_tokens:1024, messages:[{role:'system',content:systemPrompt},{role:'user',content:userMessage}] })
+    });
+    const d = await res.json();
+    if(d.error) throw new Error(d.error.message);
+    return d.choices[0].message.content;
+
+  } else if(provider === 'gemini') {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ contents:[{ parts:[{text:systemPrompt+'\n\nUser: '+userMessage}] }], generationConfig:{maxOutputTokens:1024} })
+    });
+    const d = await res.json();
+    if(d.error) throw new Error(d.error.message || JSON.stringify(d.error));
+    return d.candidates[0].content.parts[0].text;
+  }
+
+  throw new Error('Unknown provider');
+}
+
+// ═══════════════════════════════════════
+// AI COPILOT
+// ═══════════════════════════════════════
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if(!msg) return;
+  input.value = '';
+  askCopilot(msg);
+}
+
+async function askCopilot(question) {
+  const msgs = document.getElementById('chatMessages');
+
+  msgs.innerHTML += `
+    <div class="msg">
+      <div class="msg-avatar user">U</div>
+      <div class="msg-body">
+        <div class="msg-name">You</div>
+        <div class="msg-text">${question}</div>
+      </div>
+    </div>`;
+
+  const thinkId = 'think-'+Date.now();
+  const modeLabel = llmConfig.active ? llmConfig.model : 'Local Analysis';
+  msgs.innerHTML += `
+    <div class="msg" id="${thinkId}">
+      <div class="msg-avatar ai">AI</div>
+      <div class="msg-body">
+        <div class="msg-name">PayFlow AI <span style="font-size:10px;color:var(--text3);font-weight:400">${modeLabel}</span></div>
+        <div class="msg-text"><div class="thinking-dots"><span></span><span></span><span></span></div></div>
+      </div>
+    </div>`;
+  msgs.scrollTop = msgs.scrollHeight;
+
+  let response;
+  if(llmConfig.active) {
+    try {
+      const systemPrompt = `You are PayFlow AI, an expert payment economics analyst and fintech advisor. You ONLY answer questions about payment processing costs, interchange fees, gateway fees, chargebacks, refunds, routing optimization, and related payment topics.
+
+You have been provided with real transaction data and computed summaries from the user's payment system. Always ground your answers in the specific numbers from this data. Be precise, cite actual figures, and give actionable recommendations.
+
+Format your responses clearly. Use bold for key numbers and findings. Keep answers concise but complete.
+
+${buildDataContext()}`;
+
+      response = await callLLM(systemPrompt, question);
+      // Sanitize LLM output for safe HTML display
+      response = response
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+        .replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>')
+        .replace(/`([^`]+)`/g,'<span class="data-chip">$1</span>');
+    } catch(e) {
+      response = `<span style="color:var(--red)">⚠ LLM error: ${e.message}</span><br><br>Falling back to local analysis:<br><br>${generateCopilotResponse(question)}`;
+    }
+  } else {
+    await sleep(600 + Math.random() * 400);
+    response = generateCopilotResponse(question);
+  }
+
+  document.getElementById(thinkId).querySelector('.msg-text').innerHTML = response;
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function generateCopilotResponse(q) {
+  const lower = q.toLowerCase();
+
+  if(!state.analyzed) {
+    return `I don't have any transaction data to analyze yet. Please <strong>upload a CSV or XLSX file</strong> in the Import Data tab first, then come back and ask me anything.<br><br>Once your data is loaded, I can analyze interchange costs, gateway fees, refund economics, chargeback losses, and recommend optimization strategies — all grounded in your actual numbers.`;
+  }
+
+  const s = state.summaries;
+  const fmt = n => '$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const chip = v => `<span class="data-chip">${v}</span>`;
+
+  if(lower.includes('auth') || lower.includes('authorization') || lower.includes('success rate') || lower.includes('approval')) {
+    const s2 = state.summaries;
+    const topDecline = s2.declineReasons[0];
+    return `Your payment authorization data from ${chip(s2.txnCount.toLocaleString()+' attempts')}:<br><br>
+      <strong>Authorization Rate:</strong> ${chip(s2.authRate.toFixed(2)+'%')} — ${s2.approvedCount.toLocaleString()} approved, ${s2.declinedCount.toLocaleString()} declined<br><br>
+      ${topDecline ? `<strong>Top Decline Reason:</strong> "${topDecline.reason}" — ${topDecline.count} declines (${topDecline.pct.toFixed(1)}% of all declines)<br><br>` : ''}
+      <strong>Gateway Auth Rates:</strong><br>
+      ${s2.byGateway.slice(0,4).map(g=>`• <strong>${g.key}:</strong> ${g.authRate.toFixed(1)}% (${g.count} txns)`).join('<br>')}<br><br>
+      <strong>Improvement levers:</strong><br>
+      • Enable 3DS2 to reduce fraud-related declines<br>
+      • Use network tokenisation (Visa Token Service / MDES) — typically lifts auth rates 2–4%<br>
+      • Implement intelligent retry logic for soft declines<br>
+      • Ensure billing address data quality for AVS checks`;
+  }
+
+  if(lower.includes('decline') || lower.includes('declined') || lower.includes('why') && lower.includes('declin')) {
+    const s2 = state.summaries;
+    const reasons = s2.declineReasons.slice(0,5);
+    if(!reasons.length) return `No declined transactions found in your dataset — ${chip('100% auth rate')}. All ${s2.txnCount.toLocaleString()} transactions were approved.`;
+    return `Your decline analysis from ${chip(s2.declinedCount+' declined transactions')} (${s2.declineRate.toFixed(2)}% decline rate):<br><br>
+      ${reasons.map((d,i)=>`<strong>${i+1}. ${d.reason}</strong> — ${d.count} declines (${d.pct.toFixed(1)}%)`).join('<br>')}<br><br>
+      <strong>Action by type:</strong><br>
+      • <strong>Insufficient funds / issuer decline:</strong> Implement smart retry with different timing<br>
+      • <strong>Fraud suspected:</strong> Review 3DS2 implementation and fraud rules<br>
+      • <strong>Authentication failure:</strong> Audit your 3DS flow and device fingerprinting<br>
+      • <strong>Card expired / technical:</strong> Build card update prompts into customer comms<br><br>
+      Recovering ${chip('50% of soft declines')} through retries could unlock ~${fmt(s2.declinedCount * 0.5 * s2.aov)} in recovered revenue.`;
+  }
+
+  if(lower.includes('segment') && (lower.includes('chargeback') || lower.includes('dispute'))) {
+    const s2 = state.summaries;
+    const topCat = s2.byCategory.slice().sort((a,b)=>b.cbRate-a.cbRate)[0];
+    const topCard = s2.byCard.slice().sort((a,b)=>b.cbRate-a.cbRate)[0];
+    return `Chargeback hotspot analysis across your ${chip(s2.cbCount+' disputes')}:<br><br>
+      <strong>Highest-CB Category:</strong> ${topCat?.key||'—'} — ${topCat?.cbRate?.toFixed(3)||0}% chargeback rate<br>
+      <strong>Highest-CB Card Type:</strong> ${topCard?.key||'—'} — ${topCard?.cbRate?.toFixed(3)||0}% chargeback rate<br><br>
+      <strong>Overall CB Rate:</strong> ${chip((s2.cbCount/s2.txnCount*100).toFixed(3)+'%')} — ${s2.cbCount > s2.txnCount*0.009 ? '<span style="color:var(--red)">⚠ Approaching Visa\'s 0.9% monitoring threshold</span>' : '<span style="color:var(--green)">✓ Within acceptable threshold</span>'}<br><br>
+      <strong>Priority actions for ${topCat?.key}:</strong><br>
+      • Require explicit confirmation for high-ticket items<br>
+      • Use clear billing descriptors matching your brand name<br>
+      • Enrol in Visa RDR and Ethoca for pre-dispute resolution<br>
+      • Add 3DS2 for transactions over $150 in this category`;
+  }
+
+  if(lower.includes('gateway') && (lower.includes('highest fee') || lower.includes('most expensive') || lower.includes('compare') || lower.includes('comparison'))) {
+    const s2 = state.summaries;
+    const sorted = [...s2.byGateway].sort((a,b)=>b.effPct-a.effPct);
+    return `Full gateway comparison from your ${chip(s2.txnCount.toLocaleString()+' transactions')}:<br><br>
+      ${sorted.map((g,i)=>`<strong>${i+1}. ${g.key}</strong> — ${chip(g.effPct.toFixed(3)+'% eff. fee')} · Auth: ${g.authRate.toFixed(1)}% · Refund: ${g.refundRate.toFixed(2)}% · CB: ${g.cbRate.toFixed(3)}% · ${g.count} txns · ${fmt(g.volume)} vol`).join('<br>')}<br><br>
+      <strong>Recommendation:</strong> ${sorted[0]?.key} has the highest effective fee rate. ${sorted[sorted.length-1]?.key} has the lowest. Routing 30–50% of ${sorted[0]?.key} traffic to ${sorted[sorted.length-1]?.key} could save ${fmt(sorted[0]?.volume * 0.4 * Math.max(0,(sorted[0]?.effPct-sorted[sorted.length-1]?.effPct)/100))} annually.`;
+  }
+
+  if(lower.includes('card') && (lower.includes('cost') || lower.includes('expensive') || lower.includes('most'))) {
+    const top = s.byCard.slice(0,3);
+    return `Based on your ${chip(s.txnCount+' transactions')}, here are your most expensive card types by total cost:<br><br>
+      <strong>1. ${top[0]?.key || '—'}</strong> — ${fmt(top[0]?.total||0)} total (${chip((top[0]?.effPct||0).toFixed(2)+'% eff. rate')})<br>
+      <strong>2. ${top[1]?.key || '—'}</strong> — ${fmt(top[1]?.total||0)} total (${chip((top[1]?.effPct||0).toFixed(2)+'% eff. rate')})<br>
+      <strong>3. ${top[2]?.key || '—'}</strong> — ${fmt(top[2]?.total||0)} total<br><br>
+      <strong>Recommendation:</strong> If ${top[0]?.key} cards represent a large volume share, shifting even 10-15% of that traffic to debit or ACH could save ${fmt((top[0]?.fees||0)*0.12)} annually. Run this in the Simulator tab to confirm.`;
+  }
+
+  if(lower.includes('refund')) {
+    return `From your data: refunds have generated ${chip(fmt(s.totalRefunds))} in losses across ${chip(s.refundCount+' refunded transactions')}.<br><br>
+      <strong>Why refunds cost more than you expect:</strong> Even after returning the sale amount to the customer, the original processing fee (interchange + network + gateway) is typically NOT recovered. On a ${fmt(s.totalVolume/s.txnCount||50)} average transaction, that's roughly ${fmt((s.totalFees/s.txnCount)||1.50)} per refund in irrecoverable fees plus a refund processing fee.<br><br>
+      <strong>Refund rate:</strong> ${s.txnCount>0?(s.refundCount/s.txnCount*100).toFixed(2):0}% of transactions were refunded.<br><br>
+      Reducing your refund rate by 20% would save approximately ${fmt(s.totalRefunds*0.20)}. Key levers: better product descriptions, stricter return windows, and proactive customer support.`;
+  }
+
+  if(lower.includes('chargeback')) {
+    return `Your chargeback data shows ${chip(s.cbCount+' chargebacks')} totaling ${chip(fmt(s.totalCB))} in losses.<br><br>
+      <strong>Chargeback cost breakdown includes:</strong><br>
+      • The full transaction amount (not recovered)<br>
+      • Original processing fee (interchange + gateway + network)<br>
+      • Chargeback fee (typically $25–$35)<br>
+      • Investigation/dispute handling cost<br><br>
+      Chargebacks cost 3–5x more than refunds per dollar of transaction value. <strong>Reducing chargebacks by 25%</strong> would save approximately ${fmt(s.totalCB*0.25)}. Consider 3DS2 authentication, clearer billing descriptors, and fraud scoring tools.`;
+  }
+
+  if(lower.includes('gateway') && (lower.includes('expensive') || lower.includes('cost') || lower.includes('switch') || lower.includes('stripe') || lower.includes('adyen'))) {
+    const top = s.byGateway.slice(0,3);
+    return `Your gateway cost comparison from ${chip(s.txnCount+' transactions')}:<br><br>
+      <strong>1. ${top[0]?.key||'—'}</strong> — ${fmt(top[0]?.fees||0)} in fees (${(top[0]?.effPct||0).toFixed(2)}% effective rate)<br>
+      <strong>2. ${top[1]?.key||'—'}</strong> — ${fmt(top[1]?.fees||0)} in fees (${(top[1]?.effPct||0).toFixed(2)}% effective rate)<br>
+      <strong>3. ${top[2]?.key||'—'}</strong> — ${fmt(top[2]?.fees||0)} in fees<br><br>
+      ${top[0] && top[1] ? `Routing 50% of ${top[0].key} traffic to ${top[1]?.key||'a cheaper processor'} at its lower rate could yield meaningful savings. Use the Simulator → Reroute Gateway to model the exact number.` : ''}`;
+  }
+
+  if(lower.includes('margin leak') || lower.includes('overpay') || lower.includes('biggest') || lower.includes('hotspot')) {
+    const topCard = s.byCard[0];
+    const topGw = s.byGateway[0];
+    return `Top margin leaks from your ${chip(fmt(s.totalVolume))} in volume:<br><br>
+      🔴 <strong>Card Type:</strong> ${topCard?.key} — ${fmt(topCard?.total||0)} total cost at ${(topCard?.effPct||0).toFixed(2)}% effective rate<br>
+      🔴 <strong>Gateway:</strong> ${topGw?.key} — ${fmt(topGw?.fees||0)} in processing fees<br>
+      🟡 <strong>Refunds:</strong> ${fmt(s.totalRefunds)} in irrecoverable fees<br>
+      🟡 <strong>Chargebacks:</strong> ${fmt(s.totalCB)} in total losses<br>
+      🟠 <strong>Cross-border:</strong> ${fmt(s.xbTotal)} in international fees<br><br>
+      Total addressable savings (partial optimization): approximately ${fmt(s.totalCost * 0.12)}–${fmt(s.totalCost * 0.18)} or 12–18% cost reduction. Run specific scenarios in the Simulator to validate.`;
+  }
+
+  if(lower.includes('reduce') && lower.includes('%')) {
+    const match = lower.match(/(\d+)%/);
+    const target = match ? parseInt(match[1]) : 10;
+    const targetSaving = s.totalCost * (target/100);
+    return `To reduce your payment costs by ${target}% (${chip(fmt(targetSaving))} in savings), here's a ranked action plan based on your data:<br><br>
+      <strong>1. Shift card mix</strong> — Moving 15% of credit volume to debit could save ~${fmt(s.totalFees*0.05)} (highest-impact, low-risk)<br>
+      <strong>2. Gateway optimization</strong> — Rerouting to a lower-cost processor on your top volume could save ~${fmt(s.totalFees*0.04)}<br>
+      <strong>3. Reduce refunds 20%</strong> — Saves ~${fmt(s.totalRefunds*0.20)} through better UX and pre-sale clarity<br>
+      <strong>4. Reduce chargebacks 25%</strong> — Saves ~${fmt(s.totalCB*0.25)} through 3DS2 and fraud tooling<br><br>
+      Combined, these actions could achieve ${chip('~'+(Math.min(target+3,22))+'% cost reduction')}. Model each scenario in the Simulator tab for exact projections.`;
+  }
+
+  if(lower.includes('country') || lower.includes('countries') || lower.includes('international')) {
+    const top = s.byCountry.slice(0,3);
+    return `Country-level cost analysis across ${chip(s.byCountry.length+' countries')}:<br><br>
+      ${top.map((c,i)=>`<strong>${i+1}. ${c.key}</strong> — ${fmt(c.fees)} in fees on ${fmt(c.volume)} volume (${c.effPct.toFixed(2)}% eff.) · ${c.xb} cross-border txns`).join('<br>')}<br><br>
+      Cross-border transactions incur an additional fee (currently set at ${document.getElementById('crossBorderFee').value}%). For your highest-volume international markets, consider local acquiring to eliminate cross-border fees entirely. This can reduce effective rates by 0.3–1.5%.`;
+  }
+
+  if(lower.includes('summar') || lower.includes('overview') || lower.includes('economics')) {
+    return `<strong>Payment Economics Summary</strong> — ${chip(s.txnCount+' transactions')} · ${chip('$'+(s.totalVolume/1000).toFixed(1)+'K volume')}<br><br>
+      📊 <strong>Total Fees:</strong> ${fmt(s.totalFees)} (${s.effPct.toFixed(2)}% effective rate)<br>
+      • Interchange: ${fmt(s.interchangeTotal)} — your largest cost component<br>
+      • Gateway: ${fmt(s.gatewayTotal)}<br>
+      • Network: ${fmt(s.networkTotal)}<br>
+      • Cross-border: ${fmt(s.xbTotal)}<br><br>
+      ↩ <strong>Refund Losses:</strong> ${fmt(s.totalRefunds)} (${s.refundCount} transactions, ${(s.refundCount/s.txnCount*100).toFixed(1)}% rate)<br>
+      🛡 <strong>Chargeback Losses:</strong> ${fmt(s.totalCB)} (${s.cbCount} disputes)<br>
+      💰 <strong>Total Cost:</strong> ${fmt(s.totalCost)} (${(s.totalCost/s.totalVolume*100).toFixed(2)}% of volume)<br><br>
+      <strong>Top opportunity:</strong> ${s.byCard[0]?.key} cards and ${s.byGateway[0]?.key} represent your largest optimization levers.`;
+  }
+
+  if(lower.includes('ach') || lower.includes('bank transfer') || lower.includes('bank rail')) {
+    return `ACH/bank transfer has a dramatically lower interchange rate (typically ${chip('0.20%')} vs ${chip('1.70-3.10%')} for credit cards), making it ideal for recurring billing and B2B payments.<br><br>
+      <strong>Best candidates for ACH migration in your data:</strong><br>
+      • Recurring/subscription customers<br>
+      • High-value B2B transactions (Corporate card volume: ${fmt(s.byCard.find(c=>c.key==='Corporate')?.volume||0)})<br>
+      • Customers who have shown consistent payment history<br><br>
+      ACH has 1-3 business day settlement (vs instant for cards) and slightly higher dispute timelines. For eligible volume, switching to ACH could reduce interchange costs by over ${chip('80%')} per transaction.`;
+  }
+
+  // Default response
+  return `Based on your ${chip(s.txnCount+' transactions')} and ${chip(fmt(s.totalVolume))} in volume, here's what I can tell you:<br><br>
+    Your overall effective fee rate is ${chip(s.effPct.toFixed(2)+'%')}, with total payment costs of ${chip(fmt(s.totalCost))}.<br><br>
+    Could you be more specific? I can help you analyze:<br>
+    • <strong>Card type costs</strong> (interchange comparison)<br>
+    • <strong>Gateway efficiency</strong> (which processor costs most)<br>
+    • <strong>Refund and chargeback economics</strong><br>
+    • <strong>Country-level fee drivers</strong><br>
+    • <strong>Specific cost reduction strategies</strong><br><br>
+    Try one of the quick prompts above or ask a specific question.`;
+}
+
+// ═══════════════════════════════════════
+// AGENT WORKFLOWS
+// ═══════════════════════════════════════
+async function runWorkflow(type) {
+  if(!state.analyzed) return showToast('Upload and analyze data first');
+
+  document.getElementById('workflowOutput').style.display = 'block';
+  const result = document.getElementById('workflowResult');
+  const titleEl = document.getElementById('workflowTitle');
+
+  const workflowNames = {
+    margin_leaks:'🔍 Margin Leak Analysis', reduce_fees:'📉 Fee Reduction Scenarios',
+    refund_hotspots:'↩ Refund Hotspot Analysis', cb_hotspots:'🛡 Chargeback Hotspot Analysis',
+    routing:'🔀 Routing Optimization', summary:'📊 Full Economics Summary'
+  };
+  titleEl.textContent = (workflowNames[type]||'Workflow Result') + (llmConfig.active ? ` · ${llmConfig.model}` : ' · Local');
+  result.innerHTML = '<div style="display:flex;align-items:center;gap:8px;"><div class="spinner"></div><span style="font-size:13px;color:var(--text3)">Running workflow...</span></div>';
+
+  // Build local analysis first (used as LLM context and as fallback)
+  const localOutput = buildLocalWorkflow(type);
+
+  if(llmConfig.active) {
+    try {
+      const systemPrompt = `You are PayFlow AI, a payment economics expert. The user is running an automated workflow analysis. Use the computed data below to produce a detailed, actionable report. Format clearly with sections, bold key numbers, and give specific recommendations.
+
+${buildDataContext()}
+
+LOCAL ANALYSIS OUTPUT (use as data source, enhance with deeper insight):
+${localOutput.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ')}`;
+
+      const userMsg = `Run the "${workflowNames[type]}" workflow and produce a comprehensive analysis with specific findings, dollar amounts from the data, and ranked recommendations.`;
+      const llmResult = await callLLM(systemPrompt, userMsg);
+      result.innerHTML = llmResult
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+        .replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>')
+        .replace(/`([^`]+)`/g,'<span class="highlight">$1</span>');
+    } catch(e) {
+      result.innerHTML = `<span style="color:var(--red)">⚠ LLM error: ${e.message} — showing local analysis</span><br><br>${localOutput}`;
+    }
+  } else {
+    await sleep(900);
+    result.innerHTML = localOutput;
+  }
+}
+
+// ═══════════════════════════════════════
+// LOCAL WORKFLOW ENGINE (fallback + LLM context)
+// ═══════════════════════════════════════
+function buildLocalWorkflow(type) {
+  const s = state.summaries;
+  const fmt = n => '$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  let output = '';
+
+  if(type === 'margin_leaks') {
+    const leaks = [
+      ...s.byCard.slice(0,3).map(c=>({seg:'Card Type', key:c.key, cost:c.total, effPct:c.effPct, note:'High interchange rate'})),
+      ...s.byGateway.slice(0,2).map(g=>({seg:'Gateway',  key:g.key, cost:g.fees,  effPct:g.effPct, note:'Processing fee leakage'})),
+      ...s.byCategory.slice(0,2).map(c=>({seg:'Category', key:c.key, cost:c.total, effPct:c.effPct, note:'High dispute rate'})),
+    ].sort((a,b)=>b.cost-a.cost).slice(0,6);
+    output = `<strong>Top Margin Leaks — ranked by total cost impact:</strong><br><br>` +
+      leaks.map((l,i)=>`<strong>${i+1}. [${l.seg}] ${l.key}</strong><br>
+        Cost: <span class="highlight">${fmt(l.cost)}</span> · Eff. rate: ${l.effPct.toFixed(2)}%<br>
+        → <span class="warn">${l.note}</span>`).join('<br><br>') +
+      `<br><br><strong>Refund leakage:</strong> <span class="highlight">${fmt(s.totalRefunds)}</span> across ${s.refundCount} transactions (${(s.refundCount/s.txnCount*100).toFixed(2)}% rate)<br>
+      <strong>Chargeback leakage:</strong> <span class="highlight">${fmt(s.totalCB)}</span> across ${s.cbCount} disputes (${(s.cbCount/s.txnCount*100).toFixed(2)}% rate)<br><br>
+      <span class="good">Total addressable opportunity: ~${fmt(s.totalCost*0.15)} (est. 12–18% cost reduction)</span>`;
+
+  } else if(type === 'reduce_fees') {
+    // Compute real scenario estimates from data
+    const creditVol = state.computed.filter(t=>t.card_type.toLowerCase().includes('credit')).reduce((a,t)=>a+t.amount,0);
+    const creditToDebitSave = creditVol * 0.15 * 0.012; // 15% shift, ~1.2% rate diff
+    const creditToAchSave   = creditVol * 0.05 * 0.013; // 5% to ACH
+    const topGw = s.byGateway[0], nextGw = s.byGateway[1];
+    const gwSave = topGw && nextGw ? topGw.volume * 0.50 * Math.max(0,(topGw.effPct - nextGw.effPct)/100) : 0;
+    const disputeSave = s.totalRefunds * 0.20 + s.totalCB * 0.25;
+    const total = creditToDebitSave + creditToAchSave + gwSave + disputeSave;
+
+    output = `<strong>Ranked Fee Reduction Scenarios — data-driven estimates:</strong><br><br>
+      <strong>🥇 Option A — Card Mix Optimisation (Lowest Risk)</strong><br>
+      Move 15% credit → debit: saves ~<span class="highlight">${fmt(creditToDebitSave)}</span><br>
+      Move 5% credit → ACH: saves ~<span class="highlight">${fmt(creditToAchSave)}</span><br>
+      Combined risk: Low · Timeline: 1–2 months<br><br>
+      <strong>🥈 Option B — Gateway Rerouting</strong><br>
+      Route 50% of ${topGw?.key||'top gateway'} (${topGw?.effPct.toFixed(2)}%) to ${nextGw?.key||'next gateway'} (${nextGw?.effPct.toFixed(2)}%)<br>
+      Est. Saving: <span class="highlight">${fmt(gwSave)}</span> · Risk: Low-Medium · Timeline: 2–4 months<br><br>
+      <strong>🥉 Option C — Dispute Reduction</strong><br>
+      Reduce refunds 20% + chargebacks 25%<br>
+      Est. Saving: <span class="highlight">${fmt(disputeSave)}</span> · Risk: Operational · Timeline: 3–6 months<br><br>
+      <span class="good">Combined A+B+C total: ~${fmt(total)} · ${s.totalCost>0?(total/s.totalCost*100).toFixed(1):0}% of current total cost</span>`;
+
+  } else if(type === 'refund_hotspots') {
+    const refundTxns = state.computed.filter(t=>t.refund);
+    const byCard={}, byCat={}, byGw={};
+    refundTxns.forEach(t=>{
+      byCard[t.card_type]=(byCard[t.card_type]||0)+1;
+      byCat[t.merchant_category]=(byCat[t.merchant_category]||0)+1;
+      byGw[t.gateway]=(byGw[t.gateway]||0)+1;
+    });
+    const topCard = Object.entries(byCard).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const topCat  = Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const topGw   = Object.entries(byGw).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    output = `<strong>Refund Hotspot Analysis</strong> — ${s.refundCount} refunds · ${(s.refundCount/s.txnCount*100).toFixed(2)}% rate<br><br>
+      <strong>Total Refund Loss:</strong> <span class="highlight">${fmt(s.totalRefunds)}</span><br>
+      <strong>Avg Cost Per Refund:</strong> <span class="highlight">${fmt(s.refundCount>0?s.totalRefunds/s.refundCount:0)}</span> (irrecoverable fees + refund processing fee)<br><br>
+      <strong>Top Card Types by Refund Count:</strong><br>
+      ${topCard.map((e,i)=>`${i+1}. ${e[0]} — ${e[1]} refunds`).join('<br>')}<br><br>
+      <strong>Top Categories by Refund Count:</strong><br>
+      ${topCat.map((e,i)=>`${i+1}. ${e[0]} — ${e[1]} refunds`).join('<br>')}<br><br>
+      <strong>Top Gateways by Refund Count:</strong><br>
+      ${topGw.map((e,i)=>`${i+1}. ${e[0]} — ${e[1]} refunds`).join('<br>')}<br><br>
+      <strong>Recommendations:</strong><br>
+      • Tighten return policy for <span class="warn">${topCat[0]?.[0]||'top category'}</span> — highest refund volume<br>
+      • Add pre-purchase friction (size guides, product reviews) for fashion/electronics<br>
+      • Capture refund reason codes to identify top drivers<br>
+      • A/B test stricter return windows vs conversion impact<br><br>
+      <span class="good">Reducing refund rate by 25%: saves ${fmt(s.totalRefunds*0.25)}</span>`;
+
+  } else if(type === 'cb_hotspots') {
+    const cbTxns = state.computed.filter(t=>t.chargeback);
+    const byCat={}, byCard={}, byAmt={low:0,mid:0,high:0};
+    cbTxns.forEach(t=>{
+      byCat[t.merchant_category]=(byCat[t.merchant_category]||0)+1;
+      byCard[t.card_type]=(byCard[t.card_type]||0)+1;
+      if(t.amount<100)byAmt.low++;else if(t.amount<500)byAmt.mid++;else byAmt.high++;
+    });
+    const topCat  = Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const topCard = Object.entries(byCard).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    output = `<strong>Chargeback Hotspot Analysis</strong> — ${s.cbCount} disputes · ${(s.cbCount/s.txnCount*100).toFixed(3)}% rate<br><br>
+      <strong>Total Chargeback Loss:</strong> <span class="highlight">${fmt(s.totalCB)}</span><br>
+      <strong>Avg Cost Per Chargeback:</strong> <span class="highlight">${fmt(s.cbCount>0?s.totalCB/s.cbCount:0)}</span><br>
+      <em>(txn amount + processing fee + $${document.getElementById('chargebackFee').value} CB fee + $${document.getElementById('investigationCost').value} investigation)</em><br><br>
+      <strong>CB by Transaction Size:</strong><br>
+      Under $100: ${byAmt.low} disputes | $100–$500: ${byAmt.mid} | Over $500: ${byAmt.high} (<span class="warn">highest unit cost</span>)<br><br>
+      <strong>Top Categories:</strong><br>
+      ${topCat.map((e,i)=>`${i+1}. ${e[0]} — ${e[1]} chargebacks`).join('<br>')}<br><br>
+      <strong>Top Card Types:</strong><br>
+      ${topCard.map((e,i)=>`${i+1}. ${e[0]} — ${e[1]} chargebacks`).join('<br>')}<br><br>
+      <strong>Action Plan:</strong><br>
+      • Enable 3DS2 on <span class="warn">${topCat[0]?.[0]||'high-risk category'}</span> transactions immediately<br>
+      • Add velocity rules: flag >3 txns/hour from same device fingerprint<br>
+      • Use clear billing descriptors — "YOURCO.COM" not "PAYMENTS INC"<br>
+      • Pre-auth confirmation email for orders >$500<br>
+      • Enrol in Visa RDR / MC Ethoca for automated dispute resolution<br><br>
+      <span class="good">Reducing chargebacks by 30%: saves ${fmt(s.totalCB*0.30)}</span>`;
+
+  } else if(type === 'routing') {
+    const gws = [...s.byGateway].sort((a,b)=>b.effPct-a.effPct);
+    const cheapest = s.byGateway.slice().sort((a,b)=>a.effPct-b.effPct)[0];
+    const mostExpensive = gws[0];
+    const potentialSave = mostExpensive && cheapest && mostExpensive.key !== cheapest.key
+      ? mostExpensive.volume * 0.5 * Math.max(0,(mostExpensive.effPct - cheapest.effPct)/100) : 0;
+
+    output = `<strong>Gateway Routing Optimisation</strong><br><br>
+      <strong>Current Gateway Performance (sorted by effective rate):</strong><br>
+      ${gws.map((g,i)=>`${i+1}. <strong>${g.key}</strong> — eff. rate: <span class="${g.effPct>2.5?'warn':g.effPct<1.8?'good':''}"">${g.effPct.toFixed(3)}%</span> · ${fmt(g.fees)} fees · ${g.count.toLocaleString()} txns · ${fmt(g.volume)} vol`).join('<br>')}<br><br>
+      <strong>Recommended Action:</strong><br>
+      Route 50% of <span class="warn">${mostExpensive?.key}</span> (${mostExpensive?.effPct.toFixed(3)}% eff.) traffic to <span class="good">${cheapest?.key}</span> (${cheapest?.effPct.toFixed(3)}% eff.)<br>
+      Est. Annual Saving: <span class="highlight">${fmt(potentialSave)}</span><br><br>
+      <strong>Cross-Border Opportunity:</strong><br>
+      Current cross-border fees: <span class="highlight">${fmt(s.xbTotal)}</span> — local acquiring in top markets (GB, DE, AU) could eliminate 60–80% of this.<br><br>
+      <strong>Top Countries for Local Acquiring:</strong><br>
+      ${s.byCountry.slice(0,5).filter(c=>c.xb>0).map(c=>`${c.key}: ${fmt(c.fees)} in fees, ${c.xb} cross-border txns`).join('<br>')}<br><br>
+      <span class="good">Total routing + local acquiring opportunity: ~${fmt(potentialSave + s.xbTotal*0.65)}</span>`;
+
+  } else if(type === 'summary') {
+    const avgTxn = s.txnCount > 0 ? s.totalVolume/s.txnCount : 0;
+    output = `<strong>Full Payment Economics Report</strong> — ${new Date().toLocaleDateString('en-GB',{year:'numeric',month:'long',day:'numeric'})}<br><br>
+      ─────────────────────────────<br>
+      <strong>📊 VOLUME OVERVIEW</strong><br>
+      Total GMV: <span class="highlight">${fmt(s.totalVolume)}</span> across <span class="highlight">${s.txnCount.toLocaleString()}</span> transactions<br>
+      Average Transaction Value: <span class="highlight">${fmt(avgTxn)}</span><br>
+      Countries: ${s.byCountry.length} · Gateways: ${s.byGateway.length} · Card Types: ${s.byCard.length}<br><br>
+      ─────────────────────────────<br>
+      <strong>💸 FEE BREAKDOWN</strong><br>
+      Interchange:&nbsp;&nbsp;&nbsp;&nbsp; ${fmt(s.interchangeTotal)} &nbsp;(${s.totalFees>0?(s.interchangeTotal/s.totalFees*100).toFixed(1):0}% of fees)<br>
+      Gateway markup: ${fmt(s.gatewayTotal)} &nbsp;(${s.totalFees>0?(s.gatewayTotal/s.totalFees*100).toFixed(1):0}%)<br>
+      Network fees:&nbsp;&nbsp;&nbsp; ${fmt(s.networkTotal)} &nbsp;(${s.totalFees>0?(s.networkTotal/s.totalFees*100).toFixed(1):0}%)<br>
+      Cross-border:&nbsp;&nbsp;&nbsp; ${fmt(s.xbTotal)}<br>
+      FX conversion:&nbsp;&nbsp; ${fmt(s.fxTotal)}<br>
+      <strong>Total Processing: <span class="highlight">${fmt(s.totalFees)}</span> (${s.effPct.toFixed(3)}% eff. rate)</strong><br><br>
+      ─────────────────────────────<br>
+      <strong>⚠ DISPUTE COSTS</strong><br>
+      Refund Losses:&nbsp;&nbsp; <span class="warn">${fmt(s.totalRefunds)}</span> · ${s.refundCount} txns · ${(s.refundCount/s.txnCount*100).toFixed(2)}% rate<br>
+      Chargeback Losses: <span class="warn">${fmt(s.totalCB)}</span> · ${s.cbCount} disputes · ${(s.cbCount/s.txnCount*100).toFixed(3)}% rate<br><br>
+      ─────────────────────────────<br>
+      <strong>💰 TOTAL COST OF PAYMENTS</strong><br>
+      <span class="highlight" style="font-size:15px;">${fmt(s.totalCost)}</span> · ${(s.totalCost/s.totalVolume*100).toFixed(3)}% of GMV<br><br>
+      ─────────────────────────────<br>
+      <strong>🎯 TOP 3 OPPORTUNITIES</strong><br>
+      1. Card mix optimisation: ~${fmt(s.totalFees*0.07)} (shift 15% credit → debit + 5% → ACH)<br>
+      2. Gateway rerouting: ~${fmt(s.totalFees*0.04)} (consolidate volume to lowest-rate processor)<br>
+      3. Dispute reduction: ~${fmt((s.totalRefunds+s.totalCB)*0.22)} (20% refund + 25% CB reduction)<br>
+      <span class="good">Total addressable: ~${fmt(s.totalCost*0.14)} savings (est. 12–16% cost reduction)</span>`;
+  }
+
+  return output;
+}
+
+// ═══════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ═══════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════
+renderFeeTables();
+
+// Drag/drop setup
+document.addEventListener('dragover', e => e.preventDefault());
+
+// ═══════════════════════════════════════
+// 15,000-TRANSACTION DEMO — Full-year 2025
+// GlobalMerch Inc. — multi-vertical SaaS + eCommerce
+// Includes: auth status, decline reasons, latency, settlement days
+// Matches spec distributions: 94% auth, 4% refund, 0.4% CB
+// ═══════════════════════════════════════
+(async function loadDemoData() {
+  await sleep(300);
+
+  let seed = 20250314;
+  function rng() { seed = (Math.imul(seed,1664525)+1013904223)|0; return (seed>>>0)/4294967296; }
+  function pick(arr) { return arr[Math.floor(rng()*arr.length)]; }
+  function gauss(mean,sd) {
+    let u,v;
+    do{u=rng();}while(u===0); do{v=rng();}while(v===0);
+    return mean+sd*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+  }
+  function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+  function wPick(items){let t=items.reduce((s,x)=>s+x.w,0),r=rng()*t;for(const it of items){r-=it.w;if(r<=0)return it;}return items[items.length-1];}
+
+  const GATEWAYS = [
+    {name:'Stripe',       w:50, icPct:0.0030,fixed:0.30,avgLatency:180,settleDays:2, authBase:0.944},
+    {name:'Adyen',        w:40, icPct:0.0012,fixed:0.13,avgLatency:145,settleDays:1, authBase:0.958},
+    {name:'Checkout.com', w:10, icPct:0.0015,fixed:0.15,avgLatency:210,settleDays:2, authBase:0.936},
+  ];
+
+  // Card brand distribution: Visa 45%, MC 35%, Amex 15%, Other 5%
+  const CARDS = [
+    {ct:'Visa Credit (Classic)',    brand:'Visa',       net:'Visa',       w:18,aMn:88, aSd:75, rp:0.040,cp:0.0040},
+    {ct:'Visa Credit (Rewards)',    brand:'Visa',       net:'Visa',       w:14,aMn:148,aSd:125,rp:0.036,cp:0.0042},
+    {ct:'Visa Credit (Premium)',    brand:'Visa',       net:'Visa',       w:5, aMn:345,aSd:280,rp:0.028,cp:0.0038},
+    {ct:'Visa Debit (Reg. E)',      brand:'Visa',       net:'Visa',       w:8, aMn:52, aSd:42, rp:0.046,cp:0.0020},
+    {ct:'Visa Corporate',           brand:'Visa',       net:'Visa',       w:3, aMn:840,aSd:680,rp:0.012,cp:0.0015},
+    {ct:'Mastercard Credit (Std)',  brand:'Mastercard', net:'Mastercard', w:14,aMn:94, aSd:82, rp:0.038,cp:0.0042},
+    {ct:'Mastercard Credit (World)',brand:'Mastercard', net:'Mastercard', w:8, aMn:215,aSd:185,rp:0.032,cp:0.0044},
+    {ct:'Mastercard Debit (Reg.)',  brand:'Mastercard', net:'Mastercard', w:7, aMn:47, aSd:36, rp:0.048,cp:0.0020},
+    {ct:'Mastercard Corporate',     brand:'Mastercard', net:'Mastercard', w:4, aMn:960,aSd:740,rp:0.011,cp:0.0015},
+    {ct:'Mastercard Debit (Unreg)', brand:'Mastercard', net:'Mastercard', w:2, aMn:58, aSd:44, rp:0.044,cp:0.0025},
+    {ct:'Amex (Consumer)',          brand:'Amex',       net:'Amex',       w:7, aMn:190,aSd:175,rp:0.032,cp:0.0055},
+    {ct:'Amex (Premium Rewards)',   brand:'Amex',       net:'Amex',       w:5, aMn:425,aSd:390,rp:0.026,cp:0.0048},
+    {ct:'Amex (Corporate)',         brand:'Amex',       net:'Amex',       w:2, aMn:1280,aSd:920,rp:0.009,cp:0.0025},
+    {ct:'Discover (Consumer)',      brand:'Discover',   net:'Discover',   w:3, aMn:74, aSd:58, rp:0.040,cp:0.0040},
+    {ct:'ACH (Debit Pull)',         brand:'ACH',        net:'ACH/BACS',   w:3, aMn:285,aSd:210,rp:0.018,cp:0.0005},
+  ];
+
+  const COUNTRIES = [
+    {cc:'US',cur:'USD',xb:false,fx:false,w:32},{cc:'GB',cur:'GBP',xb:true,fx:true,w:11},
+    {cc:'DE',cur:'EUR',xb:true,fx:true,w:7},   {cc:'FR',cur:'EUR',xb:true,fx:true,w:5},
+    {cc:'CA',cur:'CAD',xb:true,fx:true,w:6},   {cc:'AU',cur:'AUD',xb:true,fx:true,w:5},
+    {cc:'SG',cur:'SGD',xb:true,fx:true,w:4},   {cc:'AE',cur:'AED',xb:true,fx:true,w:4},
+    {cc:'NL',cur:'EUR',xb:true,fx:true,w:3},   {cc:'IN',cur:'INR',xb:true,fx:true,w:3},
+    {cc:'JP',cur:'JPY',xb:true,fx:true,w:2},   {cc:'BR',cur:'BRL',xb:true,fx:true,w:3},
+    {cc:'MX',cur:'MXN',xb:true,fx:true,w:2},   {cc:'SE',cur:'SEK',xb:true,fx:true,w:2},
+    {cc:'HK',cur:'HKD',xb:true,fx:true,w:2},   {cc:'SA',cur:'SAR',xb:true,fx:true,w:2},
+    {cc:'NO',cur:'NOK',xb:true,fx:true,w:1},   {cc:'PL',cur:'PLN',xb:true,fx:true,w:1},
+    {cc:'ZA',cur:'ZAR',xb:true,fx:true,w:1},   {cc:'IT',cur:'EUR',xb:true,fx:true,w:2},
+    {cc:'IE',cur:'EUR',xb:true,fx:true,w:1},
+  ];
+
+  const CATS = [
+    {cat:'SaaS / Subscriptions',    w:22,amtM:1.05,rM:0.80,cM:0.70},
+    {cat:'eCommerce — Electronics', w:13,amtM:1.90,rM:1.55,cM:1.80},
+    {cat:'eCommerce — Fashion',     w:12,amtM:0.88,rM:2.20,cM:1.00},
+    {cat:'Travel & Hospitality',    w:9, amtM:3.40,rM:1.40,cM:1.65},
+    {cat:'eCommerce — General',     w:9, amtM:0.82,rM:1.10,cM:1.10},
+    {cat:'B2B / Marketplace',       w:8, amtM:5.20,rM:0.55,cM:0.40},
+    {cat:'Food & Delivery',         w:7, amtM:0.32,rM:1.85,cM:0.90},
+    {cat:'Health & Wellness',       w:5, amtM:1.15,rM:1.20,cM:1.10},
+    {cat:'Entertainment / Gaming',  w:5, amtM:0.60,rM:1.30,cM:2.20},
+    {cat:'Education / EdTech',      w:4, amtM:0.95,rM:1.10,cM:0.80},
+    {cat:'Financial Services',      w:3, amtM:2.50,rM:0.65,cM:0.80},
+    {cat:'Luxury / Premium Goods',  w:2, amtM:4.80,rM:0.80,cM:2.10},
+  ];
+
+  // Payment method distribution matching spec: Cards 70%, Wallets 15%, Bank 10%, BNPL 5%
+  const PAY_METHODS = [
+    {m:'Card (CNP)',          w:55},{m:'Card (CP)',           w:15},
+    {m:'Wallet / Apple Pay',  w:9}, {m:'Wallet / Google Pay', w:6},
+    {m:'ACH / Bank Transfer', w:10},{m:'Buy Now Pay Later',   w:5},
+  ];
+
+  // Decline reasons matching spec: Insufficient funds 40%, Issuer decline 30%, Fraud 15%, Auth failure 10%, Other 5%
+  const DECLINE_REASONS = [
+    {r:'Insufficient funds',    w:40},
+    {r:'Issuer decline',        w:30},
+    {r:'Fraud suspected',       w:15},
+    {r:'Authentication failure',w:10},
+    {r:'Card expired',          w:3},
+    {r:'Do not honour',         w:2},
+  ];
+
+  const SEASON = [0.72,0.68,0.82,0.85,0.88,0.84,0.83,0.87,0.90,0.96,1.20,1.55];
+  const START = new Date('2025-01-01').getTime();
+  const END   = new Date('2025-12-31').getTime();
+
+  function calcFeePaid(amount, card, gw, xb, fx) {
+    const icRow = fees.interchange.find(f=>f.type===card.ct);
+    const icPct = icRow ? icRow.rate/100 : 0.0158;
+    const netRow = fees.network.find(n=>n.network===card.net);
+    const netPct = netRow ? netRow.pct/100 : 0.0014;
+    const netFxd = netRow ? netRow.fixed : 0.02;
+    const xbPct  = xb ? 0.0060 : 0;
+    const fxPct  = fx ? 0.0100 : 0;
+    const base   = amount*(icPct+netPct+gw.icPct+xbPct+fxPct)+netFxd+gw.fixed;
+    return Math.max(0.01, Math.round(base*(1+(rng()-0.5)*0.08)*100)/100);
+  }
+
+  const N = 15000;
+  const txns = [];
+
+  for(let i=0;i<N;i++){
+    const card = wPick(CARDS);
+    const gw   = wPick(GATEWAYS);
+    const co   = wPick(COUNTRIES);
+    const cat  = wPick(CATS);
+
+    let ts = START + rng()*(END-START);
+    if(rng() > SEASON[new Date(ts).getMonth()]) ts = START+rng()*(END-START);
+
+    const amount = Math.round(clamp(gauss(card.aMn*cat.amtM, card.aSd*cat.amtM),1.00,28000)*100)/100;
+    const xb     = co.xb && rng()>0.04;
+    const fx     = co.fx && xb;
+
+    // Auth — base rate per gateway, adjusted for cross-border, amount, card type
+    let authProb = gw.authBase;
+    if(xb) authProb -= 0.015;
+    if(amount > 2000) authProb -= 0.01;
+    if(card.net === 'ACH/BACS') authProb = 0.992;
+    const isAuthorized = rng() < clamp(authProb, 0.82, 0.999);
+    const declineReason = isAuthorized ? '' : wPick(DECLINE_REASONS).r;
+
+    let rp = card.rp * cat.rM;
+    let cp = card.cp * cat.cM;
+    if(amount>500) cp*=1.4; if(amount>2000){cp*=1.3;rp*=0.7;} if(amount<25) rp*=1.9;
+    rp = clamp(rp, 0.005, 0.20); cp = clamp(cp, 0.001, 0.060);
+
+    const isRefund     = isAuthorized && rng()<rp;
+    const isChargeback = isAuthorized && !isRefund && rng()<cp;
+
+    let seg;
+    if(amount>5000) seg='Enterprise';
+    else if(amount>1000) seg=pick(['Enterprise','Mid-Market']);
+    else if(amount>300)  seg=pick(['Mid-Market','SMB','Consumer']);
+    else if(amount>75)   seg=pick(['SMB','Consumer','Startup']);
+    else                 seg=pick(['Consumer','Startup','SMB']);
+
+    let payMethod;
+    if(card.net==='ACH/BACS') payMethod='ACH / Bank Transfer';
+    else if(amount>5000&&rng()<0.35) payMethod='ACH / Bank Transfer';
+    else payMethod=wPick(PAY_METHODS).m;
+
+    // Auth latency: realistic Gaussian per gateway
+    const latency = Math.round(clamp(gauss(gw.avgLatency, gw.avgLatency*0.25),50,2500));
+    // Settlement days: varies by gateway and card type
+    const settleDays = card.net==='ACH/BACS' ? 2+Math.floor(rng()*3) : gw.settleDays + (xb?1:0);
+
+    txns.push({
+      transaction_id:    'TXN-'+String(i+1).padStart(6,'0'),
+      order_id:          'ORD-'+String(Math.floor(rng()*999999+1)).padStart(6,'0'),
+      customer_id:       'CUST-'+String(Math.floor(rng()*49999+1)).padStart(5,'0'),
+      date:              new Date(ts).toISOString().slice(0,10),
+      amount,
+      currency:          co.cur,
+      payment_method:    payMethod,
+      card_type:         card.ct,
+      card_brand:        card.brand,
+      network:           card.net,
+      gateway:           gw.name,
+      acquirer:          gw.name+' Bank',
+      issuer_country:    co.cc,
+      merchant_country:  'US',
+      cross_border:      xb,
+      fx_applied:        fx,
+      authorization_status: isAuthorized ? 'approved' : 'declined',
+      decline_reason:    declineReason,
+      captured:          isAuthorized,
+      refund:            isRefund,
+      chargeback:        isChargeback,
+      merchant_category: cat.cat,
+      customer_segment:  seg,
+      auth_latency_ms:   latency,
+      settlement_days:   settleDays,
+      fee_paid:          isAuthorized ? calcFeePaid(amount,card,gw,xb,fx) : 0,
+    });
+  }
+
+  state.transactions = txns.map(t=>({
+    ...t,
+    fx: t.fx_applied,
+    country: t.issuer_country,
+    authorized: t.authorization_status === 'approved',
+  }));
+
+  computeTransactions();
+  buildSummaries();
+  renderOverview();
+  renderAnalysis();
+  state.analyzed = true;
+
+  const s = state.summaries;
+  const vol = s.totalVolume>=1e6?'$'+(s.totalVolume/1e6).toFixed(2)+'M':'$'+(s.totalVolume/1e3).toFixed(0)+'K';
+  document.getElementById('statusPill').textContent=`${txns.length.toLocaleString()} demo txns · ${vol} · Auth: ${s.authRate.toFixed(1)}%`;
+  showToast(`✓ ${txns.length.toLocaleString()} transactions loaded — Auth Rate: ${s.authRate.toFixed(1)}% · ${vol} GMV`);
+})();
+
+// ═══════════════════════════════════════
+// LOAD SAMPLE DATASET button handler
+// ═══════════════════════════════════════
+function loadSampleDataset() {
+  // Re-trigger the auto-load by resetting and re-running
+  showToast('Loading 15,000-row sample dataset...');
+  // The IIFE already ran at startup — just re-process state.transactions if present
+  if(state.transactions.length > 0) {
+    computeTransactions();
+    buildSummaries();
+    renderOverview();
+    renderAnalysis();
+    state.analyzed = true;
+    const s = state.summaries;
+    const vol = s.totalVolume>=1e6?'$'+(s.totalVolume/1e6).toFixed(2)+'M':'$'+(s.totalVolume/1e3).toFixed(0)+'K';
+    document.getElementById('statusPill').textContent=`${state.transactions.length.toLocaleString()} demo txns · ${vol}`;
+    showToast(`✓ Sample dataset loaded — ${state.transactions.length.toLocaleString()} txns · Auth: ${s.authRate.toFixed(1)}%`);
+    setTimeout(()=>switchTab('overview'), 400);
+  } else {
+    showToast('Dataset still generating — please wait a moment');
+  }
+}
+
+</script>
+</body>
+</html>
